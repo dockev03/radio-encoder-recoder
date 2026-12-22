@@ -2149,3 +2149,219 @@ body {
     background: var(--panel-light);
     color: var(--text);
 }
+
+/* ============================================================
+   SESSION, CLAVIER NUMÉRIQUE, COMPTES ET JOURNAL
+   ============================================================ */
+
+.session-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.session-button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel-light);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    cursor: pointer;
+}
+
+.session-button.locked {
+    border-color: var(--yellow);
+    color: var(--yellow);
+}
+
+.keypad-card {
+    max-width: 360px;
+    max-height: 100%;
+    overflow-y: auto;
+    text-align: center;
+}
+
+.keypad-title {
+    overflow-wrap: anywhere;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.keypad-message {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.keypad-dots {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: 22px 0 12px;
+}
+
+.keypad-dots i {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+}
+
+.keypad-dots i.filled {
+    border-color: var(--green);
+    background: var(--green);
+}
+
+.keypad-error {
+    min-height: 36px;
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.keypad-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.keypad-keys button,
+.user-button {
+    min-height: 64px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-light);
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.keypad-keys button:active,
+.user-button:active {
+    border-color: var(--green);
+    background: rgba(53, 208, 127, 0.18);
+}
+
+.keypad-keys button:focus-visible,
+.user-button:focus-visible,
+.session-button:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+}
+
+.keypad-keys .keypad-action {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.keypad-keys [data-key="delete"] {
+    font-size: 24px;
+}
+
+.user-list {
+    display: grid;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.user-button {
+    overflow-wrap: anywhere;
+    font-size: 18px;
+}
+
+.keypad-cancel {
+    width: 100%;
+}
+
+.setup-name {
+    width: 100%;
+    margin-top: 18px;
+    padding: 12px;
+    font-size: 16px;
+}
+
+.admin-card {
+    margin-bottom: 20px;
+}
+
+.admin-form,
+.account-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-form .settings-select,
+.account-row .settings-select {
+    min-height: 40px;
+    color-scheme: dark;
+}
+
+.account-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.account-row strong {
+    flex: 1 1 160px;
+    overflow-wrap: anywhere;
+}
+
+.admin-help {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.journal-scroll {
+    max-height: 60vh;
+    margin: 14px 0;
+    overflow: auto;
+}
+
+.journal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.journal-table th {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-align: left;
+}
+
+.journal-table th,
+.journal-table td {
+    padding: 8px 12px 8px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.journal-table td:first-child {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.journal-table td:last-child {
+    overflow-wrap: anywhere;
+}

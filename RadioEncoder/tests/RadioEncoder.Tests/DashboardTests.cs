@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Service;
 using RadioEncoder.Web;
+using RadioEncoder.Web.Accounts;
 using Xunit;
 
 namespace RadioEncoder.Tests;
@@ -31,9 +32,14 @@ public sealed class DashboardTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _dashboard = DashboardHost.Create(
-            ["--urls=http://127.0.0.1:0", $"--Dashboard:Socket={Socket}", "--Station:Name=<Radio> Démo"]);
+            ["--urls=http://127.0.0.1:0", $"--Dashboard:Socket={Socket}",
+                $"--Dashboard:DataDirectory={Path.Combine(_base, "web")}", "--Station:Name=<Radio> Démo"]);
         await _dashboard.StartAsync();
         _client.BaseAddress = new(_dashboard.Urls.First());
+
+        var account = _dashboard.Services.GetRequiredService<AccountStore>().Create("Démo", Role.Admin, "482915");
+        var unlock = await PostAsync("/api/session/unlock", new { id = account.Id, pin = "482915" });
+        Assert.Equal(HttpStatusCode.OK, unlock.Status);
     }
 
     public async Task DisposeAsync()
@@ -60,6 +66,7 @@ public sealed class DashboardTests : IAsyncLifetime
             ["Capture:Source"] = "test",
             ["Processing:Filters"] = filters,
             ["Recording:Directory"] = Recordings,
+            ["Journal:Directory"] = Path.Combine(_base, "journal"),
             ["Recording:StateDirectory"] = Path.Combine(_base, "state"),
         });
         builder.Services.Replace(ServiceDescriptor.Singleton<IFfmpeg>(_ffmpeg));
@@ -177,6 +184,13 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/recording/stop", new { })).Status);
         Assert.True(File.Exists(Path.Combine(Recordings, "emission.wav")));
 
+        // L'auteur, accents compris, arrive jusqu'au journal du service.
+        await SoundUntilAsync(async () => (await JournalAsync("recording")).Any(
+            e => e.GetProperty("message").GetString() == "Enregistrement terminé"));
+        var started = (await JournalAsync("recording")).Single(
+            e => e.GetProperty("message").GetString() == "Enregistrement démarré : emission");
+        Assert.Equal("Démo", started.GetProperty("actor").GetString());
+
         var collision = await PostAsync("/api/recording/start", new { filename = "emission", format = "wav" });
         Assert.Equal(HttpStatusCode.Conflict, collision.Status);
         Assert.Equal("file_exists", collision.Body.GetProperty("error").GetString());
@@ -277,6 +291,26 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(Route, new { parent = _base, name = "podcasts" })).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(Route, new { parent = _base, name = "a/b" })).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(Route, new { parent = "/etc", name = "x" })).Status);
+    }
+
+    private async Task<JsonElement[]> JournalAsync(string category) =>
+        [.. (await GetAsync($"/api/journal?category={category}")).GetProperty("entries").EnumerateArray()];
+
+    [Fact]
+    public async Task Journal_RecordsAcceptedCommandsOnly()
+    {
+        await StartServiceAsync();
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync("/api/stream/start", new { })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/automation", new { auto_record = true })).Status);
+        await SoundUntilAsync(async () => (await JournalAsync("settings")).Length > 0);
+        Assert.Equal(
+            "Automatisation : enregistrement automatique activé",
+            (await JournalAsync("settings")).Single().GetProperty("message").GetString());
+        Assert.DoesNotContain(await JournalAsync("stream"), e => e.GetProperty("message").GetString()!.Contains("demandé"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync("/api/journal?day=..%2F..%2Fetc")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync("/api/journal?category=autre")).StatusCode);
+        Assert.Empty((await GetAsync("/api/journal?day=2020-01-01")).GetProperty("entries").EnumerateArray());
     }
 
     [Fact]

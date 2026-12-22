@@ -345,16 +345,54 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 |---|---|---|---|
 | `Station:Name`, `Station:Logo` | Web | `Radio`, *(vide)* | Nom et logo affichés (PNG, JPEG, WebP, SVG) |
 | `Urls` | Web | `http://0.0.0.0:8081` | Adresse d'écoute |
+| `Dashboard:DataDirectory` | Web | *(vide)* | Dossier des comptes ; vide = `~/.local/share/radio-encoder-web` |
 | `Dashboard:Socket` | Web | *(vide)* | Socket du service ; vide = même défaut que le service |
 | `Api:Socket` | Service | *(vide)* | Vide = `$XDG_RUNTIME_DIR/radio-encoder/api.sock` |
 | `Api:AllowedRoots` | Service | dossier personnel, `/media`, `/mnt` | Dossiers où parcourir, créer et enregistrer |
 
 En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedRoots__0`).
 
-Comme la version Python, le dashboard est prévu pour le **réseau local de la régie** et n'a pas encore
-d'authentification (étape 8) : limiter le port `8081` au sous-réseau, sans l'exposer sur Internet. Toute personne sur
-ce réseau peut démarrer ou arrêter la diffusion, piloter l'enregistrement, modifier l'automatisation et activer ou
-couper le traitement du son.
+#### Comptes et rôles
+
+Le dashboard est visible par tous sur le réseau ; les commandes sont verrouillées. **Déverrouiller** demande de choisir
+son nom, puis de saisir son code à 6 chiffres, à l'écran ou au clavier.
+
+| Clavier | Comptes |
+|---|---|
+| ![Clavier numérique](docs/screenshots/v2-code.png) | ![Comptes](docs/screenshots/v2-comptes.png) |
+
+| Rôle | Droits |
+|---|---|
+| Lecture | Consultation (comme sans compte, pour l'instant) |
+| Opérateur | Diffusion, enregistrement, traitement du son |
+| Admin | Tout, dont l'automatisation, les comptes et le journal |
+
+**Premier lancement :** cliquer sur **Déverrouiller** et saisir le code d'installation écrit dans les logs de
+`RadioEncoder.Web`. Il change à chaque lancement et ne sert plus dès que le premier administrateur existe.
+
+- **Verrouillage :** par le bouton, après 15 min sans clic ni touche, ou au redémarrage du dashboard.
+- **Erreurs :** 5 codes faux bloquent le compte 30 s, puis deux fois plus à chaque erreur, jusqu'à 15 min. Les sessions
+  ouvertes continuent, et un admin débloque le compte en changeant son code.
+- **Stockage :** `accounts.json` (droits `600`), dans `Dashboard:DataDirectory`. Seule une empreinte des codes y figure,
+  mais un code à 6 chiffres se retrouve vite à partir d'elle : ne pas diffuser ce fichier.
+- **Code du seul admin oublié :** arrêter le dashboard, supprimer `accounts.json`, relancer. Tous les comptes sont à recréer.
+
+Le dashboard reste réservé au **réseau local de la régie** : en HTTP, les codes circulent en clair. Limiter le port `8081`
+au sous-réseau, sans l'exposer sur Internet.
+
+#### Journal des événements
+
+Visible par les admins : comptes et codes refusés, commandes et leur auteur, coupures de diffusion, alertes audio.
+
+![Journal des événements](docs/screenshots/v2-journal.png)
+
+| Clé (service) | Défaut | Rôle |
+|---|---|---|
+| `Journal:Directory` | *(vide)* | Vide = `journal`, dans le dossier de suivi des enregistrements |
+| `Journal:RetentionDays` | `90` | Nombre de jours conservés, un fichier `.jsonl` par jour |
+
+Le service tient le journal, même si le dashboard est arrêté. À l'inverse, si le service est arrêté, les événements des
+comptes ne sont que dans les logs du dashboard.
 
 #### Diffusion
 

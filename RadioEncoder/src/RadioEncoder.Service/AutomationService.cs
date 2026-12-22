@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
@@ -39,10 +40,13 @@ public sealed class AutomationService(
     StreamSwitch stream,
     Recorder recorder,
     TrackList tracks,
+    EventJournal journal,
     ILogger<AutomationService> logger) : BackgroundService
 {
     /// <summary>Au-delà, un événement « ancien » vient d'une horloge recalée, pas d'un envoi doublé.</summary>
     private static readonly TimeSpan Reordering = TimeSpan.FromMinutes(1);
+
+    private const string Actor = "AntennaLive";
 
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(2);
 
@@ -83,6 +87,7 @@ public sealed class AutomationService(
             Live = live;
             var choices = settings.Current;
             logger.LogInformation("Webhook : direct {State}.", live ? "pris" : "rendu");
+            journal.Add(JournalCategory.Stream, live ? "Prise d'antenne" : "Rendu d'antenne", Actor);
             if (!live)
             {
                 stream.Stop(StartOrigin.Webhook);
@@ -90,6 +95,8 @@ public sealed class AutomationService(
             else if (choices.AutoBroadcast && commands.Start(StartOrigin.Webhook) is { Length: > 0 } missing)
             {
                 logger.LogError("Diffusion automatique impossible : {Errors}", string.Join(' ', missing));
+                journal.Add(
+                    JournalCategory.Stream, $"Diffusion automatique impossible : {string.Join(' ', missing)}", Actor);
             }
 
             _wantRecording = live && choices.AutoRecord;
@@ -117,17 +124,19 @@ public sealed class AutomationService(
                 var status = recorder.Status;
                 if (_wantRecording && status.State is RecordingState.Stopped or RecordingState.Error or RecordingState.Finalizing)
                 {
-                    await recorder.StartRecordingAsync(new()
+                    var file = await recorder.StartRecordingAsync(new()
                     {
                         FileName = $"direct_{DateTime.Now:ddMMyyyy-HHmmss}",
                         Collision = CollisionMode.Copy,
                         Processed = settings.Current.RecordProcessed,
                         Automatic = true,
                     });
+                    journal.Add(JournalCategory.Recording, $"Enregistrement démarré : {file}", Actor);
                 }
                 else if (!_wantRecording && Live == false && status is { Automatic: true })
                 {
-                    await recorder.StopRecordingAsync();
+                    var file = await recorder.StopRecordingAsync();
+                    journal.Add(JournalCategory.Recording, $"Enregistrement terminé : {file}", Actor);
                 }
             }
             catch (RecordingException e)
@@ -138,6 +147,7 @@ public sealed class AutomationService(
                 {
                     reported = e.Message;
                     logger.LogError("Enregistrement automatique : {Error}", e.Message);
+                    journal.Add(JournalCategory.Recording, $"Enregistrement automatique : {e.Message}", Actor);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

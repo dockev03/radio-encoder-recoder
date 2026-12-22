@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
 using RadioEncoder.Core.Folders;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
@@ -15,6 +17,12 @@ namespace RadioEncoder.Service.Api;
 /// <summary>Routes de l'API locale.</summary>
 public sealed class EncoderApi
 {
+    /// <summary>Compte à l'origine de la commande, encodé comme dans une URL ; fourni par le dashboard.</summary>
+    public const string ActorHeader = "X-Encoder-Actor";
+
+    private const int MaxJournalEntries = 1000;
+    private const int MaxJournalMessage = 500;
+
     private readonly EncoderStatus _status;
     private readonly AudioMeter _meter;
     private readonly AntennaMeter _antennaMeter;
@@ -27,6 +35,7 @@ public sealed class EncoderApi
     private readonly AutomationService _automation;
     private readonly WebhookServer _webhooks;
     private readonly TrackList _tracks;
+    private readonly EventJournal _journal;
     private readonly StreamOptions _stream;
     private readonly MeterOptions _meterOptions;
     private readonly RecordingOptions _recording;
@@ -44,6 +53,7 @@ public sealed class EncoderApi
         AutomationService automation,
         WebhookServer webhooks,
         TrackList tracks,
+        EventJournal journal,
         IOptions<ApiOptions> api,
         IOptions<StreamOptions> stream,
         IOptions<MeterOptions> meterOptions,
@@ -62,6 +72,7 @@ public sealed class EncoderApi
         _automation = automation;
         _webhooks = webhooks;
         _tracks = tracks;
+        _journal = journal;
         _stream = stream.Value;
         _meterOptions = meterOptions.Value;
         _recording = recording.Value;
@@ -79,17 +90,120 @@ public sealed class EncoderApi
         routes.MapGet("/api/status", Status);
         routes.MapGet("/api/audio", Audio);
         routes.MapGet("/api/audio/waveform", Waveform);
-        routes.MapPost("/api/processing", SetProcessing);
-        routes.MapPost("/api/stream/start", StartStream);
-        routes.MapPost("/api/stream/stop", StopStream);
-        routes.MapPost("/api/automation", SetAutomation);
+        routes.MapPost("/api/processing", SetProcessing)
+            .AddEndpointFilter(Audit<ProcessingBody>(JournalCategory.Settings,
+                b => b.Enabled == true ? "Traitement du son activé" : "Traitement du son désactivé"));
+        routes.MapPost("/api/stream/start", StartStream)
+            .AddEndpointFilter(Audit(JournalCategory.Stream, "Démarrage de la diffusion demandé"));
+        routes.MapPost("/api/stream/stop", StopStream)
+            .AddEndpointFilter(Audit(JournalCategory.Stream, "Arrêt de la diffusion demandé"));
+        routes.MapPost("/api/automation", SetAutomation)
+            .AddEndpointFilter(Audit<AutomationBody>(JournalCategory.Settings, Describe));
         routes.MapGet("/api/recording/status", RecordingState);
-        routes.MapPost("/api/recording/start", StartAsync);
-        routes.MapPost("/api/recording/pause", () => CommandAsync(_recorder.PauseAsync));
-        routes.MapPost("/api/recording/resume", () => CommandAsync(_recorder.ResumeAsync));
-        routes.MapPost("/api/recording/stop", () => CommandAsync(_recorder.StopRecordingAsync));
+        routes.MapPost("/api/recording/start", StartAsync)
+            .AddEndpointFilter(Audit<StartBody>(JournalCategory.Recording,
+                b => $"Enregistrement démarré : {b.Filename ?? "nom automatique"}"));
+        routes.MapPost("/api/recording/pause", () => CommandAsync(_recorder.PauseAsync))
+            .AddEndpointFilter(Audit(JournalCategory.Recording, "Enregistrement en pause"));
+        routes.MapPost("/api/recording/resume", () => CommandAsync(_recorder.ResumeAsync))
+            .AddEndpointFilter(Audit(JournalCategory.Recording, "Enregistrement repris"));
+        routes.MapPost("/api/recording/stop", () => CommandAsync(_recorder.StopRecordingAsync))
+            .AddEndpointFilter(Audit(JournalCategory.Recording, "Enregistrement terminé"));
         routes.MapGet("/api/filesystem/directories", ListDirectories);
-        routes.MapPost("/api/filesystem/directories", CreateDirectory);
+        routes.MapPost("/api/filesystem/directories", CreateDirectory)
+            .AddEndpointFilter(Audit<CreateDirectoryBody>(JournalCategory.Recording, b => $"Dossier créé : {b.Name}"));
+        routes.MapGet("/api/journal", ReadJournal);
+        routes.MapPost("/api/journal", AddToJournal);
+    }
+
+    // --- Journal ---
+
+    private Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Audit(
+        JournalCategory category, string message) => Audit(category, _ => message);
+
+    private Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Audit<T>(
+        JournalCategory category, Func<T, string> message) => Audit(category, context => message(context.GetArgument<T>(0)));
+
+    /// <summary>Journalise une commande acceptée, avec son auteur.</summary>
+    private Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Audit(
+        JournalCategory category, Func<EndpointFilterInvocationContext, string> message) => async (context, next) =>
+    {
+        var result = await next(context);
+        if (result is not IStatusCodeHttpResult { StatusCode: >= 400 })
+        {
+            _journal.Add(category, message(context), Actor(context.HttpContext));
+        }
+
+        return result;
+    };
+
+    private static string? Actor(HttpContext context) =>
+        context.Request.Headers[ActorHeader].ToString() is { Length: > 0 } actor ? Uri.UnescapeDataString(actor) : null;
+
+    private static string Describe(AutomationBody body)
+    {
+        static string State(bool enabled) => enabled ? "activé" : "désactivé";
+        List<string> changes = [];
+        if (body.AutoBroadcast is { } broadcast)
+        {
+            changes.Add($"démarrage automatique de la diffusion {State(broadcast)}");
+        }
+
+        if (body.AutoRecord is { } record)
+        {
+            changes.Add($"enregistrement automatique {State(record)}");
+        }
+
+        if (body.RecordProcessed is { } processed)
+        {
+            changes.Add($"son de l'enregistrement automatique : {(processed ? "antenne" : "brut")}");
+        }
+
+        return $"Automatisation : {string.Join(", ", changes)}";
+    }
+
+    private IResult ReadJournal(string? day, string? category)
+    {
+        var date = DateOnly.FromDateTime(DateTime.Now);
+        if (!string.IsNullOrEmpty(day)
+            && !DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+        {
+            return Error(400, "invalid_day");
+        }
+
+        if (!TryParse<JournalCategory>(category, default, out var parsed))
+        {
+            return Error(400, "invalid_category");
+        }
+
+        try
+        {
+            var entries = _journal.Store.Read(date, string.IsNullOrEmpty(category) ? null : parsed, MaxJournalEntries);
+            return Results.Json(new
+            {
+                Success = true,
+                Day = date,
+                Entries = entries.Select(e => new { e.Time, Category = Name(e.Category), e.Actor, e.Message }),
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Error(500, "unreadable_journal", $"Journal illisible : {e.Message}");
+        }
+    }
+
+    public sealed record JournalBody(string? Message);
+
+    /// <summary>Événements des comptes, qui n'existent que côté dashboard.</summary>
+    private IResult AddToJournal(JournalBody body, HttpContext context)
+    {
+        if (string.IsNullOrWhiteSpace(body.Message) || body.Message.Length > MaxJournalMessage)
+        {
+            return Error(400, "invalid_request");
+        }
+
+        _journal.Add(JournalCategory.Account, body.Message, Actor(context));
+        return Results.Json(new { Success = true });
     }
 
     private IResult Status()

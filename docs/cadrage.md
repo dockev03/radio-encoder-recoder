@@ -15,6 +15,9 @@ Remplacer EasyEffects, BUTT et le dashboard Python par une application unique, s
 - Webhooks AntennaLive : diffusion automatique et enregistrement automatique,
   activables séparément, désactivés par défaut. Commandes manuelles toujours disponibles.
   L'enregistrement automatique aura son propre réglage : son brut ou son de l'antenne (étape 7).
+- Dashboard visible sans compte, commandes verrouillées. Déverrouillage par nom et code à 6 chiffres, 15 min
+  d'inactivité au plus. Rôles : lecture, opérateur, admin.
+- Journal des événements local, 90 jours, réservé aux admins.
 - Les titres restent envoyés à AzuraCast par AntennaLive, pas par l'encodeur.
 - Déploiement par paquet `.deb`, aucune mise à jour pendant un direct.
 - La version Python reste en service jusqu'à la recette finale.

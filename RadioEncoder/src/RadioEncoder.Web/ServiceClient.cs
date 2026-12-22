@@ -7,6 +7,9 @@ namespace RadioEncoder.Web;
 /// <summary>Appels à l'API du service, sur son socket Unix.</summary>
 public sealed class ServiceClient : IDisposable
 {
+    /// <summary>Même nom que côté service.</summary>
+    private const string ActorHeader = "X-Encoder-Actor";
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     private readonly HttpClient _http;
@@ -39,9 +42,10 @@ public sealed class ServiceClient : IDisposable
     }
 
     /// <param name="wait">false : sans limite de temps, pour l'encodage d'un long enregistrement.</param>
+    /// <param name="actor">Compte à l'origine de la commande, pour le journal.</param>
     /// <returns>Code et corps JSON de la réponse ; null : service injoignable.</returns>
     public async Task<(int Status, string Body)?> SendAsync(
-        HttpMethod method, string path, string? body = null, bool wait = true)
+        HttpMethod method, string path, string? body = null, bool wait = true, string? actor = null)
     {
         // Non lié à la requête du navigateur : une commande lancée va jusqu'au bout.
         using var timeout = new CancellationTokenSource();
@@ -51,6 +55,11 @@ public sealed class ServiceClient : IDisposable
         }
 
         using var request = new HttpRequestMessage(method, path);
+        if (actor is not null)
+        {
+            request.Headers.Add(ActorHeader, Uri.EscapeDataString(actor));
+        }
+
         if (body is not null)
         {
             request.Content = new StringContent(body, Encoding.UTF8, "application/json");

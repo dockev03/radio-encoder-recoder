@@ -23,6 +23,7 @@ SOLUTION_DIRECTORY = Path(__file__).resolve().parent.parent.parent / "RadioEncod
 WEB_URL = "http://127.0.0.1:8781"
 WEBHOOK_URL = "http://127.0.0.1:8782"
 _WEBHOOK_TOKEN = "jeton-de-demonstration"
+_DEMO_PIN = "482915"
 
 _TITLES = [("Les Fréquences", "Matin clair"), ("Studio B", "Retour d'antenne")]
 
@@ -106,12 +107,12 @@ def _wait_for(url, ready, timeout=30):
 
 
 @contextmanager
-def _process(dll, env):
+def _process(dll, env, log=subprocess.DEVNULL):
     process = subprocess.Popen(
         ["dotnet", str(dll)],
         cwd=dll.parent,
         env=env,
-        stdout=subprocess.DEVNULL,
+        stdout=log,
     )
 
     try:
@@ -140,6 +141,52 @@ def _build():
         output[project] = directory / f"{name}.dll"
 
     return output
+
+
+def _setup_code(log):
+    """Code du premier lancement, écrit dans les logs du dashboard."""
+
+    deadline = time.monotonic() + 10
+
+    while time.monotonic() < deadline:
+        if match := re.search(r"code d'installation (\d{6})", log.read_text()):
+            return match[1]
+
+        time.sleep(0.1)
+
+    raise RuntimeError("Code d'installation absent des logs")
+
+
+def _type_pin(page, title, pin):
+    page.locator("#keypad-title").filter(has_text=re.compile(f"^{title}$")).wait_for()
+
+    for digit in pin:
+        page.click(f'#keypad-keys [data-key="{digit}"]')
+
+
+def _choose_pin(page, pin):
+    _type_pin(page, "NOUVEAU CODE", pin)
+    _type_pin(page, "CONFIRMER LE CODE", pin)
+    page.locator("#keypad-modal").wait_for(state="hidden")
+
+
+def _create_accounts(page, code):
+    """Premier administrateur, puis deux comptes de démonstration."""
+
+    page.click("#session-button")
+    page.fill("#setup-name", "Camille")
+    page.click('#setup-form [type="submit"]')
+    _type_pin(page, "CODE D'INSTALLATION", code)
+    _choose_pin(page, _DEMO_PIN)
+
+    page.click('[data-page="accounts-page"]')
+
+    for name, role in (("Studio", "operator"), ("Invité", "viewer")):
+        page.fill("#account-name", name)
+        page.select_option("#account-role", role)
+        page.click('#account-form [type="submit"]')
+        _choose_pin(page, _DEMO_PIN)
+        page.locator(".account-row", has_text=name).wait_for()
 
 
 def capture(browser, viewport, home, take):
@@ -182,7 +229,9 @@ def capture(browser, viewport, home, take):
             "Station__Name": "Radio Démo",
         }
 
-        with _process(dlls["Web"], web_env):
+        web_log = home / "web.log"
+
+        with web_log.open("w") as log, _process(dlls["Web"], web_env, log):
             _wait_for(WEB_URL, lambda _: True)
 
             page = browser.new_page(viewport=viewport)
@@ -193,6 +242,22 @@ def capture(browser, viewport, home, take):
                 _announce_titles()
 
                 page.goto(WEB_URL)
+                _create_accounts(page, _setup_code(web_log))
+                take(page, "v2-comptes", True)
+
+                # Verrouiller, puis se tromper de code avant le bon
+                page.click("#session-button")
+                page.locator("#session-button.locked").wait_for()
+                page.locator("#stream-toggle:disabled").wait_for()
+                page.click("#session-button")
+                page.click(".user-button >> text=Camille")
+                _type_pin(page, "CAMILLE", "000000")
+                page.locator("#keypad-error").filter(has_text="Code incorrect").wait_for()
+                _type_pin(page, "CAMILLE", _DEMO_PIN[:3])
+                take(page, "v2-code", False)
+                page.keyboard.type(_DEMO_PIN[3:])
+                page.locator("#session-button:not(.locked)").wait_for()
+
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.click("#processing-toggle:not([disabled])")
                 page.locator("#processing-status").filter(has_text=re.compile("^ACTIF$")).wait_for()
@@ -207,6 +272,10 @@ def capture(browser, viewport, home, take):
                 take(page, "v2-automatisation", True)
                 page.locator("#auto-record:enabled").uncheck()
                 page.locator("#auto-broadcast:enabled").uncheck()
+
+                page.click('[data-page="journal-page"]')
+                page.locator("#journal-list tr", has_text="Automatisation").first.wait_for()
+                take(page, "v2-journal", True)
 
                 page.click('[data-page="recording-page"]')
                 take(page, "v2-enregistrement", True)

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
@@ -28,6 +29,20 @@ public static class EncoderHost
 
         builder.Services.AddOptions<MeterOptions>().BindConfiguration(MeterOptions.Section).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<MeterOptions>, MeterOptionsValidator>();
+
+        // Démarré en premier, donc arrêté en dernier : les événements de l'arrêt sont écrits.
+        builder.Services.AddOptions<JournalOptions>().BindConfiguration(JournalOptions.Section);
+        builder.Services.AddSingleton(s =>
+        {
+            var journal = s.GetRequiredService<IOptions<JournalOptions>>().Value;
+            return new JournalStore(
+                journal.Directory.Length > 0
+                    ? journal.Directory
+                    : Path.Combine(s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory, "journal"),
+                journal.RetentionDays);
+        });
+        builder.Services.AddSingleton<EventJournal>();
+        builder.Services.AddHostedService(s => s.GetRequiredService<EventJournal>());
 
         builder.Services.AddSingleton<StreamTimings>();
         builder.Services.AddSingleton<EncoderStatus>();

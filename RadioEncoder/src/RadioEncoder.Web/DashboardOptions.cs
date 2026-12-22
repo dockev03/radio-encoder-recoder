@@ -8,6 +8,16 @@ public sealed class DashboardOptions
     /// <summary>Socket Unix de l'API du service. Vide : même valeur par défaut que le service.</summary>
     public string Socket { get; set; } = "";
 
+    /// <summary>Dossier du fichier des comptes. Vide : ~/.local/share/radio-encoder-web.</summary>
+    public string DataDirectory { get; set; } = "";
+
+    public string EffectiveDataDirectory => DataDirectory.Length > 0
+        ? DataDirectory
+        : Path.Combine(
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+            "radio-encoder-web");
+
     public string EffectiveSocket
     {
         get

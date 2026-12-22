@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Streaming;
 
@@ -15,6 +16,7 @@ public sealed class StreamWorker(
     StreamSwitch stream,
     AntennaMeter meter,
     StreamTimings timings,
+    EventJournal journal,
     ILogger<StreamWorker> logger) : BackgroundService
 {
     /// <summary>Absorbe les à-coups du réseau ; au-delà, le son le plus ancien est perdu.</summary>
@@ -42,6 +44,7 @@ public sealed class StreamWorker(
                     logger.LogInformation("Diffusion arrêtée.");
                 }
 
+                journal.Add(JournalCategory.Stream, "Diffusion arrêtée");
                 status.Stream = new(StreamState.Stopped);
             }
         }
@@ -69,11 +72,22 @@ public sealed class StreamWorker(
             {
                 // Pas une panne réseau : on se reconnecte dès le retour du son.
                 logger.LogWarning("Diffusion interrompue : {Error}", e.Message);
+                journal.Add(JournalCategory.Stream, $"Diffusion coupée : {e.Message}");
                 failures = 0;
             }
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
                 failures = live.Elapsed >= timings.StableAfter ? 1 : failures + 1;
+                // Une panne longue ne doit pas remplir le journal : ses nouveaux essais n'y figurent pas.
+                if (live.IsRunning)
+                {
+                    journal.Add(JournalCategory.Stream, $"Diffusion coupée : {e.Message}");
+                }
+                else if (failures == 1)
+                {
+                    journal.Add(JournalCategory.Stream, $"Connexion impossible : {e.Message}");
+                }
+
                 var delay = timings.StreamRetry(e, failures);
                 status.Stream = new(StreamState.Reconnecting, e.Message);
                 logger.LogWarning(
@@ -104,6 +118,7 @@ public sealed class StreamWorker(
 
         live.Start();
         status.Stream = new(StreamState.Live);
+        journal.Add(JournalCategory.Stream, "En direct");
         logger.LogInformation(
             "En direct sur {Host}:{Port}{Mount}", options.Value.Host, options.Value.Port, options.Value.Mount);
 
