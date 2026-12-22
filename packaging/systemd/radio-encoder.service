@@ -1,0 +1,17 @@
+[Unit]
+Description=Encodeur radio (service)
+Wants=pipewire-pulse.service
+After=pipewire-pulse.service
+ConditionPathExists=%h/.config/radio-encoder/encoder.env
+
+[Service]
+Type=exec
+WorkingDirectory=/usr/lib/radio-encoder
+EnvironmentFile=%h/.config/radio-encoder/encoder.env
+ExecStart=/usr/lib/radio-encoder/RadioEncoder.Service
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Encodeur radio (dashboard)
+ConditionPathExists=%h/.config/radio-encoder/encoder.env
+
+[Service]
+Type=exec
+WorkingDirectory=/usr/lib/radio-encoder
+EnvironmentFile=%h/.config/radio-encoder/encoder.env
+ExecStart=/usr/lib/radio-encoder/RadioEncoder.Web
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

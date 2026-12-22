@@ -1,0 +1,11 @@
+Package: radio-encoder
+Version: @VERSION@
+Architecture: amd64
+Maintainer: dockev03 <dockev03@users.noreply.github.com>
+Section: sound
+Priority: optional
+Depends: libc6, libgcc-s1, libstdc++6, libicu76, libssl3t64, zlib1g, ca-certificates, tzdata,
+ ffmpeg, pipewire-pulse, pulseaudio-utils, curl
+Description: Encodeur radio : diffusion, enregistrement et supervision
+ Service d'encodage vers Icecast ou AzuraCast et son dashboard web.
+ Lancer radio-encoder-setup après l'installation (à venir au lot 2).
