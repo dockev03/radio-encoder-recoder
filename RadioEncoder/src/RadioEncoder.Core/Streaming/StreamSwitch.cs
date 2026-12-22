@@ -5,6 +5,9 @@ public enum StartOrigin
 {
     Manual,
     Webhook,
+
+    /// <summary>PC de secours, à la place du principal.</summary>
+    Standby,
 }
 
 /// <summary>Diffusion demandée ou non, conservée après un redémarrage par un fichier d'état.</summary>

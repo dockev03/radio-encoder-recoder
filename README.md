@@ -361,7 +361,8 @@ En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedR
 #### État de santé
 
 `GET http://<encodeur>:8081/health`, sans compte : `ok` ou `degraded` (diffusion demandée mais pas en direct, blanc,
-canal perdu) en HTTP 200 ; `down` (service ou capture arrêtés, aucun son reçu) en HTTP 503.
+canal perdu) en HTTP 200 ; `down` (service ou capture arrêtés, aucun son reçu) en HTTP 503. Le champ `requested` indique
+si la diffusion est demandée ; `null` si le service est arrêté.
 
 #### Auditeurs et prochaine émission
 
@@ -454,6 +455,38 @@ depuis son début. Il s'arrête dès que le son revient. Désactivé par défaut
 - **Carte son perdue :** le fichier n'est pas lancé, la diffusion se déconnecte après 10 s.
 - **Contrôle :** le fichier est essayé au lancement et à chaque modification. S'il est inutilisable, le son d'entrée
   reste à l'antenne ; dashboard, journal et alerte à distance le signalent.
+
+#### PC de secours
+
+Un second PC, avec le même logiciel et sa propre carte son reliée au X32, surveille le `/health` du PC principal. Si la
+diffusion du principal est demandée mais coupée, ou s'il ne répond plus, le second prend l'antenne au bout de 15 s.
+**Tout se règle sur le PC de secours** ; le principal doit seulement être à jour.
+
+| Clé (service du PC de secours) | Défaut | Rôle |
+|---|---|---|
+| `Standby:PrimaryUrl` | *(vide)* | Dashboard du principal, par exemple `http://192.168.1.10:8081` ; vide = désactivé |
+| `Standby:DelaySeconds` | `15` | Durée de panne avant de prendre l'antenne, de 5 à 3600 s |
+
+Sur le PC de secours, renseigner aussi `Capture:Source` et les mêmes réglages `Stream` (serveur, point de montage, codec,
+débit), sans `Stream:AutoStart` ni diffusion automatique par webhook. Il doit pouvoir joindre le port `8081` du principal.
+
+![PC de secours à l'antenne](docs/screenshots/v2-pc-secours.png)
+
+**Rendre l'antenne au principal :** vérifier qu'il est réparé et que sa diffusion est demandée, puis cliquer sur
+**Arrêter la diffusion** sur le dashboard du PC de secours. Le principal se reconnecte en 30 s au plus ; AzuraCast diffuse
+sa programmation entre-temps. Le secours reste suspendu jusqu'à ce que le principal soit de nouveau en direct.
+
+| Situation | Réaction |
+|---|---|
+| Diffusion arrêtée volontairement sur le principal | Le secours ne prend pas l'antenne |
+| Principal revenu alors que le secours est en direct | Le secours garde l'antenne |
+| Principal revenu avant que le secours soit en direct | Le secours abandonne après la même durée |
+| Dashboard du principal arrêté, ou réseau coupé entre les deux PC | Le secours essaie, mais le serveur refuse une 2ᵉ source sur un point de montage occupé |
+| Blanc sur le principal | Pas de prise d'antenne : c'est le rôle du fichier de secours |
+| Fin d'émission pendant que le secours est à l'antenne | L'arrêter à la main : il ne suit ni le principal ni AntennaLive |
+| Coupure de courant générale | Le secours se souvient que la diffusion était demandée |
+
+Le principal ne surveille pas le secours : vérifier de temps en temps que celui-ci affiche « SECOURS PRÊT » pendant un direct.
 
 #### Diffusion
 
@@ -611,7 +644,7 @@ Un réglage hors limites empêche le démarrage du service, avec un message expl
 #### Alertes à distance
 
 Le service envoie le début et la fin de ces alertes à un webhook (Slack, Mattermost, Discord, n8n…) : blanc, canal
-perdu, diffusion coupée, retour antenne muet ou injoignable, fichier de secours à l'antenne ou inutilisable. Mettre l'adresse dans un fichier, car elle vaut mot de
+perdu, diffusion coupée, retour antenne muet ou injoignable, fichier de secours à l'antenne ou inutilisable, PC de secours à l'antenne. Mettre l'adresse dans un fichier, car elle vaut mot de
 passe :
 
 ```bash

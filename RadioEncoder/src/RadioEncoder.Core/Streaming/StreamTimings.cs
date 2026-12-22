@@ -29,6 +29,9 @@ public sealed record StreamTimings
     /// <summary>Intervalle entre deux contrôles du fichier de secours.</summary>
     public TimeSpan BackupCheck { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>Intervalle entre deux lectures de l'état du PC principal.</summary>
+    public TimeSpan StandbyPoll { get; init; } = TimeSpan.FromSeconds(2);
+
     public TimeSpan AlertPoll { get; init; } = TimeSpan.FromSeconds(1);
 
     public TimeSpan AlertRetry { get; init; } = TimeSpan.FromSeconds(5);

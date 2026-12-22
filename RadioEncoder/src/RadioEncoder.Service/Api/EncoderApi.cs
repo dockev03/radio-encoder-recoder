@@ -11,6 +11,7 @@ using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
+using RadioEncoder.Core.Standby;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service.Api;
@@ -45,6 +46,8 @@ public sealed class EncoderApi
     private readonly LegalOptions _legal;
     private readonly BackupFileStatus _backupStatus;
     private readonly BackupFileOptions _backup;
+    private readonly StandbyStatus _standbyStatus;
+    private readonly StandbyOptions _standby;
 
     public EncoderApi(
         EncoderStatus status,
@@ -67,12 +70,16 @@ public sealed class EncoderApi
         IOptions<LegalOptions> legal,
         BackupFileStatus backupStatus,
         IOptions<BackupFileOptions> backup,
+        StandbyStatus standbyStatus,
+        IOptions<StandbyOptions> standby,
         ILogger<EncoderApi> logger)
     {
         _legalStatus = legalStatus;
         _legal = legal.Value;
         _backupStatus = backupStatus;
         _backup = backup.Value;
+        _standbyStatus = standbyStatus;
+        _standby = standby.Value;
         _status = status;
         _meter = meter;
         _antennaMeter = antennaMeter;
@@ -248,6 +255,7 @@ public sealed class EncoderApi
                 _backupStatus.Error,
                 _backup.SilenceSeconds,
             },
+            Standby = Standby(),
         });
     }
 
@@ -264,6 +272,24 @@ public sealed class EncoderApi
             _processing.Enabled,
             State = Name(state),
             Error = state == ProcessingState.Fallback ? current.Error : null,
+        };
+    }
+
+    private object Standby()
+    {
+        var view = _standbyStatus.View;
+        return new
+        {
+            _standby.Enabled,
+            Primary = view switch
+            {
+                null => null,
+                { Primary: null } => "unreachable",
+                { Primary.Live: true } => "live",
+                { Primary.Requested: true } => "failing",
+                _ => "stopped",
+            },
+            Armed = view?.Armed ?? false,
         };
     }
 
@@ -374,6 +400,7 @@ public sealed class EncoderApi
                 PhaseInverted = alerts.HasFlag(AudioAlerts.PhaseInverted),
                 // Capture perdue : plus rien ne part à l'antenne, fichier compris.
                 BackupActive = _backupStatus.Active && meter.Receiving,
+                StandbyActive = _streamSwitch.Origin == StartOrigin.Standby && _status.Stream.State == StreamState.Live,
             },
         });
     }

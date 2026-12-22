@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace RadioEncoder.Web;
 
-/// <summary>État de santé, lu sans compte (voyant AntennaLive). Ni adresse ni message d'erreur.</summary>
+/// <summary>État de santé, lu sans compte (voyant AntennaLive, PC de secours). Ni adresse ni message d'erreur.</summary>
 public static class HealthEndpoint
 {
     private static readonly string[] Critical = ["silence", "left_lost", "right_lost"];
@@ -16,14 +16,14 @@ public static class HealthEndpoint
         var audio = await ReadAsync(service, "/api/audio");
         var capture = (string?)status?["capture"]?["state"];
         var stream = (string?)status?["stream"]?["state"];
-        var requested = (bool?)status?["stream"]?["requested"] ?? false;
+        var requested = (bool?)status?["stream"]?["requested"];
         var alerts = audio?["alerts"]?.AsObject()
             .Where(a => (bool?)a.Value == true)
             .Select(a => a.Key)
             .ToArray() ?? [];
 
         var down = capture != "running" || !((bool?)audio?["source_available"] ?? false);
-        var degraded = (requested && stream != "live") || alerts.Intersect(Critical).Any();
+        var degraded = (requested == true && stream != "live") || alerts.Intersect(Critical).Any();
         return Results.Json(
             new
             {
@@ -31,6 +31,7 @@ public static class HealthEndpoint
                 service = status is not null,
                 capture,
                 stream,
+                requested,
                 alerts,
             },
             statusCode: down ? 503 : 200);
