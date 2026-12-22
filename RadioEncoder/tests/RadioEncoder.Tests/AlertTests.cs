@@ -38,6 +38,18 @@ public sealed class AlertTests
     }
 
     [Fact]
+    public void ReturnAlert_IsKept_UntilTheStreamIsStopped()
+    {
+        var tracker = new AlertTracker(TimeSpan.FromSeconds(30));
+        IReadOnlyList<AlertChange> Update(bool requested, ReturnFault? fault) =>
+            tracker.Update(AudioAlerts.None, requested, true, TimeSpan.Zero, fault);
+
+        Assert.Equal("return_silent", Assert.Single(Update(true, ReturnFault.Silent)).Code);
+        Assert.Empty(Update(true, null));
+        Assert.False(Assert.Single(Update(false, null)).Active);
+    }
+
+    [Fact]
     public async Task Silence_IsPostedToTheWebhook_AfterARetry()
     {
         var urlFile = Path.GetTempFileName();

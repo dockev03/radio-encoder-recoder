@@ -9,4 +9,10 @@ public sealed class AlertOptions
 
     /// <summary>Durée sans direct, diffusion demandée, avant de la déclarer coupée.</summary>
     public int StreamDelaySeconds { get; set; } = 30;
+
+    /// <summary>Adresse publique du flux diffusé, écoutée pendant le direct. Vide : pas d'écoute.</summary>
+    public string ReturnUrl { get; set; } = "";
+
+    /// <summary>Durée muette ou injoignable avant de signaler le retour antenne.</summary>
+    public int ReturnDelaySeconds { get; set; } = 30;
 }

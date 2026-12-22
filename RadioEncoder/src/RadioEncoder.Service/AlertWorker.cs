@@ -15,6 +15,7 @@ public sealed class AlertWorker(
     AudioMeter meter,
     EncoderStatus status,
     StreamSwitch streamSwitch,
+    ReturnStatus returned,
     StreamTimings timings,
     ILogger<AlertWorker> logger,
     HttpMessageHandler? handler = null) : BackgroundService
@@ -57,7 +58,8 @@ public sealed class AlertWorker(
                 levels.Receiving ? levels.Alerts : null,
                 streamSwitch.Origin is not null,
                 status.Stream.State == StreamState.Live,
-                clock.Elapsed);
+                clock.Elapsed,
+                returned.Fault);
             foreach (var change in changes)
             {
                 writer.TryWrite(change);

@@ -70,7 +70,14 @@ public static class EncoderHost
         builder.Services.AddOptions<AlertOptions>().BindConfiguration(AlertOptions.Section)
             .Validate(o => o.StreamDelaySeconds is >= 1 and <= 3600,
                 "Alerts:StreamDelaySeconds doit être compris entre 1 et 3600.")
+            .Validate(o => o.ReturnDelaySeconds is >= 1 and <= 3600,
+                "Alerts:ReturnDelaySeconds doit être compris entre 1 et 3600.")
+            .Validate(o => o.ReturnUrl.Length == 0
+                    || (Uri.TryCreate(o.ReturnUrl, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"),
+                "Alerts:ReturnUrl doit être une adresse http ou https.")
             .ValidateOnStart();
+        builder.Services.AddSingleton<ReturnStatus>();
+        builder.Services.AddHostedService<ReturnWorker>();
         builder.Services.AddHostedService<AlertWorker>();
 
         builder.Services.AddOptions<WebhookOptions>().BindConfiguration(WebhookOptions.Section);

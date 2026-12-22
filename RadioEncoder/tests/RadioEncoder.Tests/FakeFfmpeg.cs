@@ -14,6 +14,9 @@ internal sealed class FakeFfmpeg : IFfmpeg
     /// <summary>Traitements du son : leur sortie est produite sur commande, comme la capture.</summary>
     public ConcurrentQueue<FakeProcess> Processors { get; } = new();
 
+    /// <summary>Écoutes du retour antenne : leur sortie est produite sur commande.</summary>
+    public ConcurrentQueue<FakeProcess> Listeners { get; } = new();
+
     /// <summary>Erreur à simuler au lancement d'un traitement.</summary>
     public string? ProcessorStartError { get; set; }
 
@@ -37,6 +40,13 @@ internal sealed class FakeFfmpeg : IFfmpeg
             var processor = new FakeProcess(echo: false);
             Processors.Enqueue(processor);
             return processor;
+        }
+
+        if (arguments.Contains("-protocol_whitelist"))
+        {
+            var listener = new FakeProcess(echo: false);
+            Listeners.Enqueue(listener);
+            return listener;
         }
 
         var encoder = arguments.Contains("pipe:0");
@@ -75,6 +85,8 @@ internal sealed class FakeFfmpeg : IFfmpeg
             Array.Fill(chunk, value);
             await _output.Writer.WriteAsync(chunk);
         }
+
+        public async Task WriteAsync(byte[] chunk) => await _output.Writer.WriteAsync(chunk);
 
         public void Kill() => _output.Writer.Complete();
 

@@ -565,7 +565,8 @@ Un réglage hors limites empêche le démarrage du service, avec un message expl
 #### Alertes à distance
 
 Le service envoie le début et la fin de ces alertes à un webhook (Slack, Mattermost, Discord, n8n…) : blanc, canal
-perdu, diffusion coupée. Mettre l'adresse dans un fichier, car elle vaut mot de passe :
+perdu, diffusion coupée, retour antenne muet ou injoignable. Mettre l'adresse dans un fichier, car elle vaut mot de
+passe :
 
 ```bash
 (umask 077 && nano ~/.config/radio-encoder-alertes.url)
@@ -575,6 +576,11 @@ perdu, diffusion coupée. Mettre l'adresse dans un fichier, car elle vaut mot de
 |---|---|---|
 | `Alerts:WebhookUrlFile` | *(vide)* | Fichier contenant l'adresse, relu à chaque envoi ; vide = aucune alerte |
 | `Alerts:StreamDelaySeconds` | `30` | Durée sans direct avant de signaler la diffusion coupée |
+| `Alerts:ReturnUrl` | *(vide)* | Flux public à écouter pendant le direct, par exemple `https://radio.example.org/listen/ma_station/radio.mp3` ; vide = pas d'écoute |
+| `Alerts:ReturnDelaySeconds` | `30` | Durée muette ou injoignable avant de signaler le retour antenne |
+
+L'écoute télécharge le flux pendant tout le direct (environ 86 Mo/h à 192 kbit/s). Si AzuraCast bascule sur une
+playlist de secours, le flux n'est pas muet : ce cas n'est pas détecté.
 
 Corps envoyé en JSON : `text`, `content`, `station`, `alert`, `active`, `time`. Trois essais, puis abandon (voir les
 logs). Teams Workflows attend un autre format : passer par un relais.

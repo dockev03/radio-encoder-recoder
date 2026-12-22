@@ -11,7 +11,9 @@ public sealed class AlertTracker(TimeSpan streamDelay)
     private TimeSpan? _downSince;
 
     /// <param name="audio">null : pas de son reçu, les alertes audio en cours sont conservées.</param>
-    public IReadOnlyList<AlertChange> Update(AudioAlerts? audio, bool requested, bool live, TimeSpan now)
+    /// <param name="returned">null : retour non écouté ; ses alertes durent tant que la diffusion est demandée.</param>
+    public IReadOnlyList<AlertChange> Update(
+        AudioAlerts? audio, bool requested, bool live, TimeSpan now, ReturnFault? returned = null)
     {
         List<AlertChange> changes = [];
         if (audio is { } alerts)
@@ -23,6 +25,12 @@ public sealed class AlertTracker(TimeSpan streamDelay)
 
         _downSince = requested && !live ? _downSince ?? now : null;
         Set(changes, "stream_down", "diffusion coupée", now - _downSince >= streamDelay);
+        if ((requested ? returned : ReturnFault.None) is { } fault)
+        {
+            Set(changes, "return_silent", "retour antenne muet", fault == ReturnFault.Silent);
+            Set(changes, "return_unreachable", "retour antenne injoignable", fault == ReturnFault.Unreachable);
+        }
+
         return changes;
     }
 
