@@ -26,3 +26,5 @@ body.tv {
 .tv-lufs { margin-top: 2vh; font-size: 3vh; text-align: right; }
 .tv-infos { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; font-size: 4vh; }
 .tv .card-title { font-size: 2vh; }
+.tv-state { padding: 0 1vw; text-align: center; }
+.tv .sat-led { text-align: center; }
