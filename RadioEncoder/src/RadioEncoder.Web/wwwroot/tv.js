@@ -1,9 +1,10 @@
 // Écran TV : lecture seule, uniquement des GET.
 const ALERT_LABELS = {
-    silence: "BLANC À L'ANTENNE",
+    silence: "BLANC EN ENTRÉE",
     left_lost: "CANAL GAUCHE PERDU",
     right_lost: "CANAL DROIT PERDU",
-    phase_inverted: "OPPOSITION DE PHASE"
+    phase_inverted: "OPPOSITION DE PHASE",
+    backup_active: "FICHIER DE SECOURS À L'ANTENNE"
 };
 
 const RECORDING_STATES = {

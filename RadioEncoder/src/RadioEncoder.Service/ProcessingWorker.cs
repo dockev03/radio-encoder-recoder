@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Backup;
+using RadioEncoder.Core.Journal;
+using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Streaming;
 
@@ -9,15 +12,21 @@ namespace RadioEncoder.Service;
 /// <summary>
 /// Relie la capture à l'antenne, en passant par le traitement s'il est activé.
 /// Toute panne du traitement remet le son brut à l'antenne.
+/// Pendant un blanc en entrée, le fichier de secours prend la place des deux.
 /// </summary>
 public sealed class ProcessingWorker(
     IOptions<ProcessingOptions> options,
+    IOptions<BackupFileOptions> backupOptions,
+    IOptions<MeterOptions> meterOptions,
     ProcessingSwitch processing,
     IFfmpeg ffmpeg,
     AudioHub hub,
     AntennaHub antenna,
     EncoderStatus status,
+    BackupFileStatus backup,
+    StreamSwitch stream,
     StreamTimings timings,
+    EventJournal journal,
     ILogger<ProcessingWorker> logger) : BackgroundService
 {
     private const int BufferedChunks = 2 * AudioFormat.ChunksPerSecond;
@@ -33,6 +42,16 @@ public sealed class ProcessingWorker(
     private long _activeSince;
     private long _failedAt;
     private TimeSpan _retryDelay;
+
+    private readonly BackupFileOptions _backupFile = backupOptions.Value;
+    private readonly AudioMeter? _silence = backupOptions.Value.Enabled
+        ? new(new() { SilenceDb = meterOptions.Value.SilenceDb, SilenceSeconds = backupOptions.Value.SilenceSeconds })
+        : null;
+
+    private BackupPlayer? _player;
+    private int _playerFailures;
+    private long _playerProgress;
+    private long _playerFailedAt;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -50,15 +69,117 @@ public sealed class ProcessingWorker(
         finally
         {
             Disable();
+            StopBackup();
         }
     }
 
     private void Route(ReadOnlyMemory<byte> chunk)
     {
+        // Le traitement continue pendant le secours, pour être prêt au retour du son.
+        var replaced = TryReadBackup(chunk, out var replacement);
+        RouteInput(chunk, onAir: !replaced);
+        if (replaced)
+        {
+            antenna.Publish(replacement);
+        }
+    }
+
+    /// <summary>true : le fichier de secours remplace ce bloc.</summary>
+    private bool TryReadBackup(ReadOnlyMemory<byte> chunk, out ReadOnlyMemory<byte> replacement)
+    {
+        replacement = default;
+        if (_silence is null)
+        {
+            return false;
+        }
+
+        // Le premier bloc au-dessus du seuil suffit à rendre l'antenne à l'entrée.
+        if (!_silence.Process(chunk.Span).Alerts.HasFlag(AudioAlerts.Silence) || stream.Origin is null)
+        {
+            StopBackup();
+            return false;
+        }
+
+        if (_player is null)
+        {
+            if (_playerFailures > 0
+                && Stopwatch.GetElapsedTime(_playerFailedAt) < timings.ProcessingRetry(_playerFailures))
+            {
+                return false;
+            }
+
+            _playerProgress = Stopwatch.GetTimestamp();
+            try
+            {
+                _player = new(ffmpeg.Start(FfmpegArguments.Loop(_backupFile.Path)));
+            }
+            catch (Exception e)
+            {
+                FailBackup(e.Message);
+                return false;
+            }
+        }
+
+        if (_player.TryRead(out replacement))
+        {
+            _playerProgress = Stopwatch.GetTimestamp();
+            _playerFailures = 0;
+            backup.Error = null;
+            if (!backup.Active)
+            {
+                backup.Active = true;
+                logger.LogWarning("Blanc en entrée : fichier de secours à l'antenne.");
+                journal.Add(JournalCategory.Audio, "Fichier de secours à l'antenne");
+            }
+
+            return true;
+        }
+
+        if (_player.Error is { } error)
+        {
+            FailBackup(error);
+        }
+        else if (Stopwatch.GetElapsedTime(_playerProgress) >= timings.ProcessingStall)
+        {
+            FailBackup("La lecture du fichier de secours ne répond plus.");
+        }
+
+        return false;
+    }
+
+    private void FailBackup(string error)
+    {
+        var failures = _playerFailures + 1;
+        StopBackup();
+        _playerFailures = failures;
+        _playerFailedAt = Stopwatch.GetTimestamp();
+        backup.Error = error;
+        logger.LogWarning("Fichier de secours en panne : {Error}", error);
+        if (failures == 1)
+        {
+            journal.Add(JournalCategory.Audio, $"Fichier de secours en panne : {error}");
+        }
+    }
+
+    private void StopBackup()
+    {
+        _player?.Dispose();
+        _player = null;
+        _playerFailures = 0;
+        if (backup.Active)
+        {
+            backup.Active = false;
+            logger.LogInformation("Fin du fichier de secours.");
+            journal.Add(JournalCategory.Audio, "Fin du fichier de secours");
+        }
+    }
+
+    private void RouteInput(ReadOnlyMemory<byte> chunk, bool onAir)
+    {
         if (!processing.Enabled)
         {
             Disable();
-            antenna.Publish(chunk);
+            Publish(chunk, onAir);
             return;
         }
 
@@ -67,14 +188,22 @@ public sealed class ProcessingWorker(
             Start();
         }
 
-        if (_chain is null || !Process(_chain, chunk))
+        if (_chain is null || !Process(_chain, chunk, onAir))
+        {
+            Publish(chunk, onAir);
+        }
+    }
+
+    private void Publish(ReadOnlyMemory<byte> chunk, bool onAir)
+    {
+        if (onAir)
         {
             antenna.Publish(chunk);
         }
     }
 
     /// <summary>false : rien de traité à diffuser, le son brut doit passer.</summary>
-    private bool Process(ProcessingChain chain, ReadOnlyMemory<byte> chunk)
+    private bool Process(ProcessingChain chain, ReadOnlyMemory<byte> chunk, bool onAir)
     {
         chain.Write(chunk);
         _unanswered++;
@@ -90,7 +219,7 @@ public sealed class ProcessingWorker(
 
             _unanswered = 0;
             _lastProgress = Stopwatch.GetTimestamp();
-            antenna.Publish(processed);
+            Publish(processed, onAir);
         }
 
         if (chain.Error is { } error)

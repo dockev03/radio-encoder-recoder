@@ -26,6 +26,15 @@ public static class FfmpegArguments
         "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
     ];
 
+    /// <summary>Lit un fichier local en boucle, au rythme de la lecture du tube.</summary>
+    public static string[] Loop(string file) =>
+    [
+        "-nostdin",
+        "-protocol_whitelist", "file", "-stream_loop", "-1", "-i", file,
+        "-vn", "-ar", SampleRate, "-ac", Channels,
+        "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
+    ];
+
     /// <summary>Filtre le son en continu. Les options d'entrée évitent l'analyse initiale, qui retarderait le son d'une seconde.</summary>
     public static string[] Process(string filters) =>
     [

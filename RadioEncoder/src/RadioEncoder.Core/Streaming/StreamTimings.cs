@@ -26,6 +26,9 @@ public sealed record StreamTimings
     /// <summary>Durée de diffusion ou de traitement à partir de laquelle les échecs précédents sont oubliés.</summary>
     public TimeSpan StableAfter { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Intervalle entre deux contrôles du fichier de secours.</summary>
+    public TimeSpan BackupCheck { get; init; } = TimeSpan.FromSeconds(10);
+
     public TimeSpan AlertPoll { get; init; } = TimeSpan.FromSeconds(1);
 
     public TimeSpan AlertRetry { get; init; } = TimeSpan.FromSeconds(5);

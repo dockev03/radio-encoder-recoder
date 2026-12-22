@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
+using RadioEncoder.Core.Backup;
 using RadioEncoder.Core.Folders;
 using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
@@ -42,6 +43,8 @@ public sealed class EncoderApi
     private readonly FolderGuard _guard;
     private readonly LegalStatus _legalStatus;
     private readonly LegalOptions _legal;
+    private readonly BackupFileStatus _backupStatus;
+    private readonly BackupFileOptions _backup;
 
     public EncoderApi(
         EncoderStatus status,
@@ -62,10 +65,14 @@ public sealed class EncoderApi
         IOptions<RecordingOptions> recording,
         LegalStatus legalStatus,
         IOptions<LegalOptions> legal,
+        BackupFileStatus backupStatus,
+        IOptions<BackupFileOptions> backup,
         ILogger<EncoderApi> logger)
     {
         _legalStatus = legalStatus;
         _legal = legal.Value;
+        _backupStatus = backupStatus;
+        _backup = backup.Value;
         _status = status;
         _meter = meter;
         _antennaMeter = antennaMeter;
@@ -234,6 +241,13 @@ public sealed class EncoderApi
             Titles = _tracks.Latest(20).Select(t => new { t.Time, t.Artist, t.Title }),
             Recording = new { Directory = _recording.EffectiveDirectory },
             Legal = new { _legal.Enabled, _legalStatus.Recording, _legalStatus.Error, _legal.RetentionDays },
+            Backup = new
+            {
+                _backup.Enabled,
+                Active = _backupStatus.Active && capture.State == CaptureState.Running,
+                _backupStatus.Error,
+                _backup.SilenceSeconds,
+            },
         });
     }
 
@@ -358,6 +372,8 @@ public sealed class EncoderApi
                 LeftClipping = alerts.HasFlag(AudioAlerts.LeftClipping),
                 RightClipping = alerts.HasFlag(AudioAlerts.RightClipping),
                 PhaseInverted = alerts.HasFlag(AudioAlerts.PhaseInverted),
+                // Capture perdue : plus rien ne part à l'antenne, fichier compris.
+                BackupActive = _backupStatus.Active && meter.Receiving,
             },
         });
     }
