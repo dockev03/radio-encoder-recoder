@@ -55,7 +55,7 @@ public sealed class DashboardTests : IAsyncLifetime
         Directory.Delete(_base, recursive: true);
     }
 
-    private async Task StartServiceAsync(string filters = "")
+    private async Task StartServiceAsync(string filters = "", string silenceSeconds = "10")
     {
         var builder = EncoderHost.CreateBuilder([]);
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -65,6 +65,7 @@ public sealed class DashboardTests : IAsyncLifetime
             ["Api:AllowedRoots:0"] = _base,
             ["Capture:Source"] = "test",
             ["Processing:Filters"] = filters,
+            ["Meter:SilenceSeconds"] = silenceSeconds,
             ["Recording:Directory"] = Recordings,
             ["Journal:Directory"] = Path.Combine(_base, "journal"),
             ["Recording:StateDirectory"] = Path.Combine(_base, "state"),
@@ -164,6 +165,20 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.False(alerts.GetProperty("phase_inverted").GetBoolean());
         Assert.NotEmpty((await GetAsync("/api/audio/waveform")).GetProperty("points").EnumerateArray());
         Assert.Equal("ok", (await GetAsync("/health")).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Health_IsDegraded_OnSilence()
+    {
+        await StartServiceAsync(silenceSeconds: "1");
+
+        // Le son simulé est une tension continue : une fois retirée, c'est un blanc.
+        await SoundUntilAsync(async () =>
+        {
+            using var response = await _client.GetAsync("/health");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            return body.GetProperty("status").GetString() == "degraded";
+        });
     }
 
     [Fact]

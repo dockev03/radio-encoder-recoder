@@ -552,6 +552,23 @@ Les alertes sont écrites dans le journal, au début et à la fin, et affichées
 
 Un réglage hors limites empêche le démarrage du service, avec un message explicite.
 
+#### Alertes à distance
+
+Le service envoie le début et la fin de ces alertes à un webhook (Slack, Mattermost, Discord, n8n…) : blanc, canal
+perdu, diffusion coupée. Mettre l'adresse dans un fichier, car elle vaut mot de passe :
+
+```bash
+(umask 077 && nano ~/.config/radio-encoder-alertes.url)
+```
+
+| Clé (service) | Défaut | Rôle |
+|---|---|---|
+| `Alerts:WebhookUrlFile` | *(vide)* | Fichier contenant l'adresse, relu à chaque envoi ; vide = aucune alerte |
+| `Alerts:StreamDelaySeconds` | `30` | Durée sans direct avant de signaler la diffusion coupée |
+
+Corps envoyé en JSON : `text`, `content`, `station`, `alert`, `active`, `time`. Trois essais, puis abandon (voir les
+logs). Teams Workflows attend un autre format : passer par un relais.
+
 ---
 
 ## Contribution

@@ -1,0 +1,36 @@
+using RadioEncoder.Core.Metering;
+
+namespace RadioEncoder.Core.Alerts;
+
+public readonly record struct AlertChange(string Code, string Label, bool Active);
+
+/// <summary>Débuts et fins des alertes à envoyer.</summary>
+public sealed class AlertTracker(TimeSpan streamDelay)
+{
+    private readonly HashSet<string> _active = [];
+    private TimeSpan? _downSince;
+
+    /// <param name="audio">null : pas de son reçu, les alertes audio en cours sont conservées.</param>
+    public IReadOnlyList<AlertChange> Update(AudioAlerts? audio, bool requested, bool live, TimeSpan now)
+    {
+        List<AlertChange> changes = [];
+        if (audio is { } alerts)
+        {
+            Set(changes, "silence", "blanc", alerts.HasFlag(AudioAlerts.Silence));
+            Set(changes, "left_lost", "canal gauche perdu", alerts.HasFlag(AudioAlerts.LeftLost));
+            Set(changes, "right_lost", "canal droit perdu", alerts.HasFlag(AudioAlerts.RightLost));
+        }
+
+        _downSince = requested && !live ? _downSince ?? now : null;
+        Set(changes, "stream_down", "diffusion coupée", now - _downSince >= streamDelay);
+        return changes;
+    }
+
+    private void Set(List<AlertChange> changes, string code, string label, bool active)
+    {
+        if (active ? _active.Add(code) : _active.Remove(code))
+        {
+            changes.Add(new(code, label, active));
+        }
+    }
+}

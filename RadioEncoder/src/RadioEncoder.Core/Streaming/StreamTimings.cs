@@ -26,6 +26,10 @@ public sealed record StreamTimings
     /// <summary>Durée de diffusion ou de traitement à partir de laquelle les échecs précédents sont oubliés.</summary>
     public TimeSpan StableAfter { get; init; } = TimeSpan.FromSeconds(30);
 
+    public TimeSpan AlertPoll { get; init; } = TimeSpan.FromSeconds(1);
+
+    public TimeSpan AlertRetry { get; init; } = TimeSpan.FromSeconds(5);
+
     public Func<Exception, int, TimeSpan> StreamRetry { get; init; } = RetryPolicy.ForStream;
 
     public Func<int, TimeSpan> CaptureRetry { get; init; } = RetryPolicy.ForCapture;
