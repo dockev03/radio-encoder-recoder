@@ -59,6 +59,9 @@ public sealed record RecordingRequest
 
     /// <summary>true : son de l'antenne, avec le traitement s'il est actif ; false : son brut.</summary>
     public bool Processed { get; init; }
+
+    /// <summary>Lancé par l'automatisation : elle seule peut alors l'arrêter d'elle-même.</summary>
+    public bool Automatic { get; init; }
 }
 
 public sealed record RecordingStatus(RecordingState State)
@@ -68,6 +71,8 @@ public sealed record RecordingStatus(RecordingState State)
     public RecordingFormat? Format { get; init; }
 
     public bool Processed { get; init; }
+
+    public bool Automatic { get; init; }
 
     /// <summary>Durée du son enregistré, hors pauses et coupures.</summary>
     public TimeSpan Duration { get; init; }

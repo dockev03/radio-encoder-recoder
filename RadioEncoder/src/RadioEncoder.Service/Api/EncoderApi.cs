@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Automation;
 using RadioEncoder.Core.Folders;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
@@ -20,6 +21,12 @@ public sealed class EncoderApi
     private readonly ProcessingSwitch _processing;
     private readonly ILogger<EncoderApi> _logger;
     private readonly Recorder _recorder;
+    private readonly StreamSwitch _streamSwitch;
+    private readonly StreamCommands _streamCommands;
+    private readonly AutomationSettings _automationSettings;
+    private readonly AutomationService _automation;
+    private readonly WebhookServer _webhooks;
+    private readonly TrackList _tracks;
     private readonly StreamOptions _stream;
     private readonly MeterOptions _meterOptions;
     private readonly RecordingOptions _recording;
@@ -31,6 +38,12 @@ public sealed class EncoderApi
         AntennaMeter antennaMeter,
         ProcessingSwitch processing,
         Recorder recorder,
+        StreamSwitch streamSwitch,
+        StreamCommands streamCommands,
+        AutomationSettings automationSettings,
+        AutomationService automation,
+        WebhookServer webhooks,
+        TrackList tracks,
         IOptions<ApiOptions> api,
         IOptions<StreamOptions> stream,
         IOptions<MeterOptions> meterOptions,
@@ -43,6 +56,12 @@ public sealed class EncoderApi
         _processing = processing;
         _logger = logger;
         _recorder = recorder;
+        _streamSwitch = streamSwitch;
+        _streamCommands = streamCommands;
+        _automationSettings = automationSettings;
+        _automation = automation;
+        _webhooks = webhooks;
+        _tracks = tracks;
         _stream = stream.Value;
         _meterOptions = meterOptions.Value;
         _recording = recording.Value;
@@ -61,6 +80,9 @@ public sealed class EncoderApi
         routes.MapGet("/api/audio", Audio);
         routes.MapGet("/api/audio/waveform", Waveform);
         routes.MapPost("/api/processing", SetProcessing);
+        routes.MapPost("/api/stream/start", StartStream);
+        routes.MapPost("/api/stream/stop", StopStream);
+        routes.MapPost("/api/automation", SetAutomation);
         routes.MapGet("/api/recording/status", RecordingState);
         routes.MapPost("/api/recording/start", StartAsync);
         routes.MapPost("/api/recording/pause", () => CommandAsync(_recorder.PauseAsync));
@@ -82,11 +104,14 @@ public sealed class EncoderApi
                 State = Name(stream.State),
                 stream.Error,
                 _stream.AutoStart,
+                Requested = _streamSwitch.Origin is not null,
                 Server = _stream.Host.Length > 0 ? $"{_stream.Host}:{_stream.Port}/{_stream.Mount.TrimStart('/')}" : null,
                 Codec = _stream.Codec.ToString().ToUpperInvariant(),
                 Bitrate = _stream.BitrateKbps,
             },
             Processing = Processing(),
+            Automation = Automation(),
+            Titles = _tracks.Latest(20).Select(t => new { t.Time, t.Artist, t.Title }),
             Recording = new { Directory = _recording.EffectiveDirectory },
         });
     }
@@ -105,6 +130,63 @@ public sealed class EncoderApi
             State = Name(state),
             Error = state == ProcessingState.Fallback ? current.Error : null,
         };
+    }
+
+    private object Automation()
+    {
+        var choices = _automationSettings.Current;
+        return new
+        {
+            Listening = _webhooks.Address is not null,
+            _automation.Live,
+            choices.AutoBroadcast,
+            choices.AutoRecord,
+            choices.RecordProcessed,
+        };
+    }
+
+    private IResult StartStream()
+    {
+        var missing = _streamCommands.Start(StartOrigin.Manual);
+        if (missing.Length > 0)
+        {
+            return Error(409, "not_configured", string.Join(' ', missing));
+        }
+
+        _logger.LogInformation("Diffusion démarrée depuis le dashboard.");
+        return Results.Json(new { Success = true });
+    }
+
+    private IResult StopStream()
+    {
+        if (_streamSwitch.Stop())
+        {
+            _logger.LogInformation("Diffusion arrêtée depuis le dashboard.");
+        }
+
+        return Results.Json(new { Success = true });
+    }
+
+    public sealed record AutomationBody(bool? AutoBroadcast, bool? AutoRecord, bool? RecordProcessed);
+
+    private IResult SetAutomation(AutomationBody body)
+    {
+        if (body is { AutoBroadcast: null, AutoRecord: null, RecordProcessed: null })
+        {
+            return Error(400, "invalid_request");
+        }
+
+        var error = _automationSettings.Update(current => new(
+            body.AutoBroadcast ?? current.AutoBroadcast,
+            body.AutoRecord ?? current.AutoRecord,
+            body.RecordProcessed ?? current.RecordProcessed));
+        _logger.LogInformation("Automatisation modifiée depuis le dashboard : {Choices}", _automationSettings.Current);
+        if (error is not null)
+        {
+            _logger.LogWarning("Choix d'automatisation non conservés après un redémarrage : {Error}", error.Message);
+        }
+
+        return Results.Json(new { Success = true, Saved = error is null });
     }
 
     public sealed record ProcessingBody(bool? Enabled);
@@ -175,6 +257,7 @@ public sealed class EncoderApi
             recording.File,
             Format = recording.Format?.ToString().ToLowerInvariant(),
             recording.Processed,
+            recording.Automatic,
             Duration = recording.Duration.TotalSeconds,
             recording.Dropouts,
             TotalSize = (long)(recording.Duration.TotalSeconds * AudioFormat.BytesPerSecond),

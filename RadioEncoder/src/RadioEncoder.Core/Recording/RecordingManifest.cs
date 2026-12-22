@@ -20,6 +20,9 @@ public sealed record RecordingManifest
     /// <summary>Son de l'antenne au lieu du son brut ; conservé pour reprendre avec la même source.</summary>
     public bool Processed { get; init; }
 
+    /// <summary>Lancé par l'automatisation ; conservé pour qu'elle puisse l'arrêter après un redémarrage.</summary>
+    public bool Automatic { get; init; }
+
     public RecordingState State { get; init; } = RecordingState.Recording;
 
     public int Dropouts { get; init; }

@@ -2089,3 +2089,63 @@ body {
 .dot:not(.green, .yellow, .red) {
     background: var(--muted);
 }
+
+.stream-toggle {
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px 12px;
+}
+
+.titles-card {
+    margin-bottom: 20px;
+}
+
+.titles-empty {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.titles-list {
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 0;
+    list-style: none;
+}
+
+.titles-list li {
+    display: flex;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.titles-list span {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.titles-list strong {
+    overflow-wrap: anywhere;
+}
+
+.titles-list li:first-child strong {
+    color: var(--green);
+}
+
+#settings-page .card {
+    margin-bottom: 20px;
+}
+
+.settings-check {
+    width: 18px;
+    height: 18px;
+}
+
+.settings-select {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-light);
+    color: var(--text);
+}

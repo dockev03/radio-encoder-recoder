@@ -6,12 +6,13 @@ using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
 
-/// <summary>Encode le son de l'antenne, l'envoie au serveur et se reconnecte sans limite.</summary>
+/// <summary>Tant que la diffusion est demandée : encode le son de l'antenne, l'envoie et se reconnecte sans limite.</summary>
 public sealed class StreamWorker(
     IOptions<StreamOptions> options,
     IFfmpeg ffmpeg,
     AntennaHub hub,
     EncoderStatus status,
+    StreamSwitch stream,
     AntennaMeter meter,
     StreamTimings timings,
     ILogger<StreamWorker> logger) : BackgroundService
@@ -24,37 +25,24 @@ public sealed class StreamWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.AutoStart)
-        {
-            logger.LogInformation("Diffusion automatique désactivée (Stream:AutoStart).");
-            return;
-        }
-
-        var failures = 0;
         try
         {
             while (true)
             {
-                var live = new Stopwatch();
+                var stopped = await stream.WaitForStartAsync(stoppingToken);
+                using var run = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, stopped);
+                _wasLive = false;
                 try
                 {
-                    await StreamAsync(live, stoppingToken);
+                    await BroadcastAsync(run.Token);
                 }
-                catch (AudioLostException e)
+                // Toute erreur provoquée par la coupure demandée : le service doit continuer.
+                catch (Exception) when (stopped.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
                 {
-                    // Pas une panne réseau : on se reconnecte dès le retour du son.
-                    logger.LogWarning("Diffusion interrompue : {Error}", e.Message);
-                    failures = 0;
+                    logger.LogInformation("Diffusion arrêtée.");
                 }
-                catch (Exception e) when (!stoppingToken.IsCancellationRequested)
-                {
-                    failures = live.Elapsed >= timings.StableAfter ? 1 : failures + 1;
-                    var delay = timings.StreamRetry(e, failures);
-                    status.Stream = new(StreamState.Reconnecting, e.Message);
-                    logger.LogWarning(
-                        "Diffusion interrompue : {Error} (nouvel essai dans {Delay} s)", e.Message, delay.TotalSeconds);
-                    await Task.Delay(delay, stoppingToken);
-                }
+
+                status.Stream = new(StreamState.Stopped);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -63,6 +51,35 @@ public sealed class StreamWorker(
         finally
         {
             status.Stream = new(StreamState.Stopped);
+        }
+    }
+
+    private async Task BroadcastAsync(CancellationToken cancellationToken)
+    {
+        var failures = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var live = new Stopwatch();
+            try
+            {
+                await StreamAsync(live, cancellationToken);
+            }
+            catch (AudioLostException e)
+            {
+                // Pas une panne réseau : on se reconnecte dès le retour du son.
+                logger.LogWarning("Diffusion interrompue : {Error}", e.Message);
+                failures = 0;
+            }
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                failures = live.Elapsed >= timings.StableAfter ? 1 : failures + 1;
+                var delay = timings.StreamRetry(e, failures);
+                status.Stream = new(StreamState.Reconnecting, e.Message);
+                logger.LogWarning(
+                    "Diffusion interrompue : {Error} (nouvel essai dans {Delay} s)", e.Message, delay.TotalSeconds);
+                await Task.Delay(delay, cancellationToken);
+            }
         }
     }
 

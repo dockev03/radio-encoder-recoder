@@ -5,6 +5,7 @@ Le vrai service tourne avec un son de synthèse (FFmpeg lavfi) et un faux
 serveur Icecast local : rien n'est lu sur la machine ni envoyé sur le réseau.
 """
 
+import json
 import os
 import re
 import shutil
@@ -20,6 +21,29 @@ from pathlib import Path
 SOLUTION_DIRECTORY = Path(__file__).resolve().parent.parent.parent / "RadioEncoder"
 
 WEB_URL = "http://127.0.0.1:8781"
+WEBHOOK_URL = "http://127.0.0.1:8782"
+_WEBHOOK_TOKEN = "jeton-de-demonstration"
+
+_TITLES = [("Les Fréquences", "Matin clair"), ("Studio B", "Retour d'antenne")]
+
+
+def _announce_titles():
+    """Simule les webhooks d'AntennaLive."""
+
+    for artist, title in _TITLES:
+        request = urllib.request.Request(
+            f"{WEBHOOK_URL}/api/webhooks/antennalive",
+            data=json.dumps(
+                {"event": "track.started", "artist": artist, "title": title}
+            ).encode(),
+            headers={
+                "Authorization": f"Bearer {_WEBHOOK_TOKEN}",
+                "Content-Type": "application/json",
+            },
+        )
+
+        with urllib.request.urlopen(request, timeout=5):
+            pass
 
 
 def _source(left, right):
@@ -126,6 +150,9 @@ def capture(browser, viewport, home, take):
     password = home / "icecast-password"
     password.write_text("demo\n")
 
+    token = home / "webhook-token"
+    token.write_text(_WEBHOOK_TOKEN + "\n")
+
     with _Server(("127.0.0.1", 0), _FakeIcecast) as icecast:
         threading.Thread(target=icecast.serve_forever, daemon=True).start()
 
@@ -145,6 +172,8 @@ def capture(browser, viewport, home, take):
             "Stream__Port": str(icecast.server_address[1]),
             "Stream__Mount": "/direct",
             "Stream__PasswordFile": str(password),
+            "Webhook__Url": WEBHOOK_URL,
+            "Webhook__TokenFile": str(token),
         }
 
         web_env = {
@@ -161,6 +190,8 @@ def capture(browser, viewport, home, take):
             with _process(dlls["Service"], {**service_env, "Capture__Source": NORMAL}):
                 _wait_for(f"{WEB_URL}/api/status", lambda body: '"state":"live"' in body)
 
+                _announce_titles()
+
                 page.goto(WEB_URL)
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.click("#processing-toggle:not([disabled])")
@@ -169,6 +200,13 @@ def capture(browser, viewport, home, take):
                 # (wait_for_function est refusé par la CSP de la page.)
                 page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
                 take(page, "v2-dashboard", True)
+
+                page.click('[data-page="settings-page"]')
+                page.locator("#auto-broadcast:enabled").check()
+                page.locator("#auto-record:enabled").check()
+                take(page, "v2-automatisation", True)
+                page.locator("#auto-record:enabled").uncheck()
+                page.locator("#auto-broadcast:enabled").uncheck()
 
                 page.click('[data-page="recording-page"]')
                 take(page, "v2-enregistrement", True)

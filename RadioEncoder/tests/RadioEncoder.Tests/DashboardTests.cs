@@ -184,6 +184,26 @@ public sealed class DashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StreamAndAutomation_AreDrivenFromDashboard()
+    {
+        await StartServiceAsync();
+        var refused = await PostAsync("/api/stream/start", new { });
+        Assert.Equal(HttpStatusCode.Conflict, refused.Status);
+        Assert.Equal("not_configured", refused.Body.GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/stream/stop", new { })).Status);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync("/api/automation", new { })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/automation", new { auto_record = true })).Status);
+        var status = await GetAsync("/api/status");
+        var automation = status.GetProperty("automation");
+        Assert.True(automation.GetProperty("auto_record").GetBoolean());
+        Assert.False(automation.GetProperty("auto_broadcast").GetBoolean());
+        Assert.False(automation.GetProperty("listening").GetBoolean());
+        Assert.False(status.GetProperty("stream").GetProperty("requested").GetBoolean());
+        Assert.Empty(status.GetProperty("titles").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Processing_IsDrivenFromDashboard()
     {
         await StartServiceAsync("volume=1");

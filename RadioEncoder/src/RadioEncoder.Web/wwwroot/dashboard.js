@@ -607,16 +607,23 @@ function renderDashboard(data) {
 
     dot.className = live ? "dot green" : "dot red";
 
-    let message = live ? "DIRECT EN COURS" : "HORS ANTENNE";
-
-    if (stream.auto_start === false) {
-        message = "DIFFUSION AUTOMATIQUE DÉSACTIVÉE";
-    } else if (!live && stream.error) {
-        message = stream.error;
-    }
-
-    streamStatus.replaceChildren(dot, message);
+    streamStatus.replaceChildren(dot, live ? "DIRECT EN COURS" : "HORS ANTENNE");
     streamStatus.classList.toggle("online", live);
+
+    const streamError = document.getElementById("stream-error");
+
+    streamError.textContent = live ? "" : stream.error ?? "";
+    streamError.hidden = !streamError.textContent;
+
+    streamRequested = stream.requested === true;
+
+    const streamButton = document.getElementById("stream-toggle");
+
+    streamButton.textContent = streamRequested ? "ARRÊTER LA DIFFUSION" : "DÉMARRER LA DIFFUSION";
+    streamButton.disabled = streamRequestRunning || data.service !== true;
+
+    renderAutomation(data.automation);
+    renderTitles(data.titles ?? []);
 
     setText("server", stream.server ?? "N/D");
     setText("codec", stream.codec ? `${stream.codec} ${stream.bitrate} kb/s` : "N/D");
@@ -667,6 +674,158 @@ function renderDashboard(data) {
 
     document.getElementById("network-speed").replaceChildren(download, upload);
 }
+
+
+/* =========================
+   DIFFUSION ET AUTOMATISATION
+   ========================= */
+
+let streamRequested = false;
+let streamRequestRunning = false;
+let automationRequestRunning = false;
+
+async function postJson(url, body) {
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.message || result.error || `HTTP ${response.status}`);
+    }
+
+    return result;
+}
+
+
+async function toggleStream() {
+
+    const stop = streamRequested;
+
+    if (stop && !confirm("Arrêter la diffusion ?\n\nL'antenne ne recevra plus le studio.")) {
+        return;
+    }
+
+    streamRequestRunning = true;
+    document.getElementById("stream-toggle").disabled = true;
+
+    try {
+
+        await postJson(stop ? "/api/stream/stop" : "/api/stream/start", {});
+
+    } catch (error) {
+
+        console.error("Erreur diffusion :", error);
+        alert(`Impossible de ${stop ? "arrêter" : "démarrer"} la diffusion.\n\n${error.message}`);
+
+    } finally {
+
+        streamRequestRunning = false;
+        await updateDashboard();
+    }
+}
+
+
+function renderAutomation(automation) {
+
+    const known = automation != null;
+    const listening = automation?.listening === true;
+
+    let label = "N/D";
+
+    if (known) {
+        label = listening ? "EN ÉCOUTE" : "NON CONFIGURÉS";
+
+        if (listening && automation.live != null) {
+            label = automation.live ? "DIRECT ANNONCÉ" : "DIRECT RENDU";
+        }
+    }
+
+    setText("webhook-status", label);
+    document.getElementById("webhook-dot").classList.toggle("green", listening);
+
+    const broadcast = document.getElementById("auto-broadcast");
+    const record = document.getElementById("auto-record");
+    const sound = document.getElementById("auto-record-sound");
+
+    for (const control of [broadcast, record, sound]) {
+        control.disabled = !known || automationRequestRunning;
+    }
+
+    if (known && !automationRequestRunning) {
+        broadcast.checked = automation.auto_broadcast === true;
+        record.checked = automation.auto_record === true;
+        sound.value = automation.record_processed ? "processed" : "raw";
+    }
+}
+
+
+async function saveAutomation(change) {
+
+    automationRequestRunning = true;
+
+    try {
+
+        const result = await postJson("/api/automation", change);
+
+        if (result.saved === false) {
+            alert("Réglage appliqué, mais il sera perdu au prochain redémarrage du service.");
+        }
+
+    } catch (error) {
+
+        console.error("Erreur automatisation :", error);
+        alert(`Impossible de modifier le réglage.\n\n${error.message}`);
+
+    } finally {
+
+        automationRequestRunning = false;
+        await updateDashboard();
+    }
+}
+
+
+function renderTitles(titles) {
+
+    document.getElementById("titles-empty").hidden = titles.length > 0;
+
+    const items = titles.map((title) => {
+
+        const item = document.createElement("li");
+        const time = document.createElement("span");
+        const name = document.createElement("strong");
+
+        time.textContent = new Date(title.time).toLocaleTimeString("fr-FR");
+        name.textContent = [title.artist, title.title].filter(Boolean).join(" - ");
+        item.append(time, name);
+
+        return item;
+    });
+
+    document.getElementById("titles-list").replaceChildren(...items);
+}
+
+
+document.getElementById("stream-toggle").addEventListener("click", toggleStream);
+
+document.getElementById("auto-broadcast").addEventListener(
+    "change",
+    (event) => saveAutomation({ auto_broadcast: event.target.checked })
+);
+
+document.getElementById("auto-record").addEventListener(
+    "change",
+    (event) => saveAutomation({ auto_record: event.target.checked })
+);
+
+document.getElementById("auto-record-sound").addEventListener(
+    "change",
+    (event) => saveAutomation({ record_processed: event.target.value === "processed" })
+);
 
 
 /* =========================
