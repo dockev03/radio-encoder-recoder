@@ -49,15 +49,20 @@ public sealed class AudioHub
     {
         private readonly AudioHub _hub;
         private readonly Channel<ReadOnlyMemory<byte>> _channel;
+        private long _droppedBytes;
 
         internal Subscription(AudioHub hub, int capacity)
         {
             _hub = hub;
             _channel = Channel.CreateBounded<ReadOnlyMemory<byte>>(
-                new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.DropOldest });
+                new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.DropOldest },
+                chunk => Interlocked.Add(ref _droppedBytes, chunk.Length));
         }
 
         public ChannelReader<ReadOnlyMemory<byte>> Reader => _channel.Reader;
+
+        /// <summary>Octets perdus parce que l'abonné était trop lent.</summary>
+        public long DroppedBytes => Interlocked.Read(ref _droppedBytes);
 
         /// <summary>Jette le son en attente, pour repartir en direct.</summary>
         public void Drain()
@@ -67,6 +72,7 @@ public sealed class AudioHub
             }
         }
 
+        /// <summary>Ne reçoit plus rien ; le son déjà en attente reste lisible.</summary>
         public void Dispose()
         {
             _hub.Remove(this);

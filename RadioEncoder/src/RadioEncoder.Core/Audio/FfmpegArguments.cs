@@ -1,4 +1,5 @@
 using System.Globalization;
+using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Core.Audio;
@@ -24,12 +25,29 @@ public static class FfmpegArguments
         "-flush_packets", "1", "pipe:1",
     ];
 
+    /// <summary>Encode un enregistrement terminé, reçu en PCM sur l'entrée standard, vers un fichier.</summary>
+    public static string[] Record(RecordingFormat format, string file) =>
+    [
+        "-f", AudioFormat.FfmpegFormat, "-ar", SampleRate, "-ac", Channels, "-i", "pipe:0",
+        .. RecordingCodecArguments(format),
+        "-y", file,
+    ];
+
     public static string ContentType(StreamCodec codec) => codec switch
     {
         StreamCodec.Mp3 => "audio/mpeg",
         StreamCodec.Aac => "audio/aac",
         StreamCodec.Opus => "application/ogg",
         _ => throw new ArgumentOutOfRangeException(nameof(codec)),
+    };
+
+    private static string[] RecordingCodecArguments(RecordingFormat format) => format switch
+    {
+        // RF64 : au-delà de 4 Go, un WAV classique est illisible.
+        RecordingFormat.Wav => ["-c:a", "pcm_s16le", "-rf64", "auto", "-f", "wav"],
+        RecordingFormat.Flac => ["-c:a", "flac", "-compression_level", "5", "-f", "flac"],
+        RecordingFormat.Mp3 => ["-c:a", "libmp3lame", "-b:a", "320k", "-f", "mp3"],
+        _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
 
     private static string[] CodecArguments(StreamCodec codec) => codec switch
