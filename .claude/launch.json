@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "dashboard",
-      "runtimeExecutable": "VichyRadio.EncoderDashboard/.venv/Scripts/python.exe",
-      "runtimeArgs": ["VichyRadio.EncoderDashboard/app.py"],
+      "runtimeExecutable": "RadioEncoder.Dashboard/.venv/Scripts/python.exe",
+      "runtimeArgs": ["RadioEncoder.Dashboard/app.py"],
       "port": 8080
     }
   ]

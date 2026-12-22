@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/dockev03/radio-encoder-recoder/actions/workflows/ci.yml/badge.svg)](https://github.com/dockev03/radio-encoder-recoder/actions/workflows/ci.yml)
 
-Tableau de bord web de l'encodeur live de **Vichy Radio**.
+Tableau de bord web pour l'encodeur live d'une station de radio. Le nom et le logo se paramètrent à l'installation.
 
 Il tourne sur le PC encodeur (Linux) et s'utilise depuis n'importe quel navigateur du réseau de la régie pour :
 
@@ -78,14 +78,14 @@ PipeWire ──► EasyEffects ──► easyeffects_source
 | `services/recording.py` | Moteur d'enregistrement FFmpeg (segments + assemblage final) |
 | `services/stream.py` | État de BUTT et du flux AzuraCast |
 | `services/system.py` | CPU, RAM, température, uptime, réseau (`psutil`) |
-| `services/watchdog.py` | Lecture de l'état du watchdog audio (`/tmp/vichy-audio-watchdog.json`) |
+| `services/watchdog.py` | Lecture de l'état du watchdog audio (`/tmp/audio-watchdog.json`) |
 | `services/filesystem.py` | Explorateur de dossiers côté serveur, limité aux racines autorisées |
 | `templates/`, `static/` | Interface web (HTML, CSS, JavaScript sans framework) |
 
 ### Enregistrement
 
 - **Source** : `easyeffects_source`, 48 kHz, stéréo.
-- **Pause / reprise** : chaque reprise ouvre un nouveau segment WAV dans un dossier temporaire caché (`.vichyradio-recording-*`), créé dans le dossier de destination. À l'arrêt, les segments sont assemblés puis encodés dans le format choisi, sans bloquer le reste du dashboard.
+- **Pause / reprise** : chaque reprise ouvre un nouveau segment WAV dans un dossier temporaire caché (`.encoder-recording-*`), créé dans le dossier de destination. À l'arrêt, les segments sont assemblés puis encodés dans le format choisi, sans bloquer le reste du dashboard.
 - **Coupure de source** : si `easyeffects_source` disparaît (redémarrage d'EasyEffects…), l'enregistrement continue : la capture est relancée chaque seconde jusqu'au retour de la source. L'état affiche « SOURCE PERDUE » et le compteur « Coupures source » s'incrémente.
 - **Formats** :
 
@@ -133,7 +133,7 @@ Seul **Python 3.13** est nécessaire. En mode DEV, l'audio (niveaux et forme d'o
 
 ```bash
 git clone https://github.com/dockev03/radio-encoder-recoder.git
-cd radio-encoder-recoder/VichyRadio.EncoderDashboard
+cd radio-encoder-recoder/RadioEncoder.Dashboard
 
 python3 -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
@@ -156,31 +156,33 @@ Le dashboard est alors disponible sur <http://localhost:8080>.
 Pour activer le debugger Flask et le rechargement automatique :
 
 ```bash
-VICHY_DASHBOARD_DEBUG=1 python app.py
-# Windows (PowerShell) : $env:VICHY_DASHBOARD_DEBUG = "1"; python app.py
+ENCODER_DASHBOARD_DEBUG=1 python app.py
+# Windows (PowerShell) : $env:ENCODER_DASHBOARD_DEBUG = "1"; python app.py
 ```
 
-> Avec le debugger actif, l'application n'écoute **que sur `127.0.0.1`**, quelle que soit la valeur de `VICHY_DASHBOARD_HOST`.
+> Avec le debugger actif, l'application n'écoute **que sur `127.0.0.1`**, quelle que soit la valeur de `ENCODER_DASHBOARD_HOST`.
 
 ### Production (encodeur)
 
 ```bash
-VICHY_DASHBOARD_MODE=PROD python app.py
+ENCODER_DASHBOARD_MODE=PROD python app.py
 ```
 
 Le dashboard est accessible depuis la régie sur `http://<ip-encodeur>:8080`.
 
-Exemple de service **systemd utilisateur**, à placer dans `~/.config/systemd/user/vichy-dashboard.service`. Il doit tourner dans la session de l'utilisateur pour accéder à PipeWire.
+Exemple de service **systemd utilisateur**, à placer dans `~/.config/systemd/user/encoder-dashboard.service`. Il doit tourner dans la session de l'utilisateur pour accéder à PipeWire.
 
 ```ini
 [Unit]
-Description=Vichy Radio - Dashboard encodeur
+Description=Dashboard encodeur radio
 After=pipewire.service
 
 [Service]
-WorkingDirectory=%h/radio-encoder-recoder/VichyRadio.EncoderDashboard
-Environment=VICHY_DASHBOARD_MODE=PROD
-ExecStart=%h/radio-encoder-recoder/VichyRadio.EncoderDashboard/.venv/bin/python app.py
+WorkingDirectory=%h/radio-encoder-recoder/RadioEncoder.Dashboard
+Environment=ENCODER_DASHBOARD_MODE=PROD
+Environment="ENCODER_STATION_NAME=Ma Radio"
+Environment=ENCODER_STATION_LOGO=%h/station/logo.png
+ExecStart=%h/radio-encoder-recoder/RadioEncoder.Dashboard/.venv/bin/python app.py
 Restart=on-failure
 
 [Install]
@@ -189,7 +191,7 @@ WantedBy=default.target
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now vichy-dashboard
+systemctl --user enable --now encoder-dashboard
 
 # Démarrage au boot, sans ouverture de session :
 sudo loginctl enable-linger $USER
@@ -203,11 +205,14 @@ Toute la configuration passe par des variables d'environnement.
 
 | Variable | Défaut | Description |
 |---|---|---|
-| `VICHY_DASHBOARD_MODE` | `DEV` | `DEV` (données simulées) ou `PROD` (matériel réel) |
-| `VICHY_DASHBOARD_HOST` | `0.0.0.0` | Adresse d'écoute |
-| `VICHY_DASHBOARD_PORT` | `8080` | Port d'écoute |
-| `VICHY_DASHBOARD_DEBUG` | `0` | `1` active le debugger Flask (DEV uniquement, écoute forcée sur `127.0.0.1`) |
-| `VICHY_DASHBOARD_ALLOWED_ROOTS` | `~:/media:/mnt` | Dossiers autorisés pour l'explorateur et les enregistrements, séparés par `:` |
+| `ENCODER_DASHBOARD_MODE` | `DEV` | `DEV` (données simulées) ou `PROD` (matériel réel) |
+| `ENCODER_DASHBOARD_HOST` | `0.0.0.0` | Adresse d'écoute |
+| `ENCODER_DASHBOARD_PORT` | `8080` | Port d'écoute |
+| `ENCODER_DASHBOARD_DEBUG` | `0` | `1` active le debugger Flask (DEV uniquement, écoute forcée sur `127.0.0.1`) |
+| `ENCODER_DASHBOARD_ALLOWED_ROOTS` | `~:/media:/mnt` | Dossiers autorisés pour l'explorateur et les enregistrements, séparés par `:` |
+| `ENCODER_STATION_NAME` | `Radio` | Nom de la station affiché dans le dashboard |
+| `ENCODER_STATION_LOGO` | (aucun) | Chemin du logo : PNG, JPEG, WebP ou SVG |
+| `ENCODER_WATCHDOG_FILE` | `/tmp/audio-watchdog.json` | Fichier d'état écrit par le watchdog audio |
 
 ---
 
@@ -259,7 +264,7 @@ Le dashboard est conçu pour un **réseau local de confiance** et n'a pas d'auth
 
 - **Debugger Flask** : désactivé par défaut, jamais actif en PROD. Quand il est activé, l'écoute est forcée sur `127.0.0.1`.
 - **CSRF** : les `POST` doivent être envoyés en JSON. Une page tierce ouverte dans le navigateur d'un poste de la régie ne peut donc pas piloter l'enregistrement.
-- **Système de fichiers** : navigation, création de dossiers et enregistrements sont limités à `VICHY_DASHBOARD_ALLOWED_ROOTS`. Les dossiers cachés et les liens symboliques sortants sont refusés.
+- **Système de fichiers** : navigation, création de dossiers et enregistrements sont limités à `ENCODER_DASHBOARD_ALLOWED_ROOTS`. Les dossiers cachés et les liens symboliques sortants sont refusés.
 - **CI** : chaque PR passe par un scan [Trivy](https://trivy.dev/) (vulnérabilités, secrets, mauvaise configuration).
 
 Recommandations côté machine :
@@ -275,7 +280,7 @@ Recommandations côté machine :
 ## Développement
 
 ```bash
-cd VichyRadio.EncoderDashboard
+cd RadioEncoder.Dashboard
 pip install -r requirements-dev.txt
 
 ruff check .        # lint

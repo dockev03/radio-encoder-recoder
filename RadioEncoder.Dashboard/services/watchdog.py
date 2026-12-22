@@ -1,10 +1,7 @@
 import json
 import os
 
-
-STATE_FILE = (
-    "/tmp/vichy-audio-watchdog.json"
-)
+from config import WATCHDOG_FILE as STATE_FILE
 
 
 def get_watchdog_status():
