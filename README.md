@@ -296,6 +296,8 @@ playwright install chromium         # une seule fois
 python scripts/screenshots.py       # écrit docs/screenshots/*.png
 ```
 
+Les captures `v2-*` (dashboard .NET, son de synthèse) demandent aussi le SDK .NET 10 et FFmpeg ; sans eux, elles sont ignorées.
+
 Le script fonctionne sous Linux, macOS et Windows.
 
 Toute PR qui ajoute ou modifie une fonctionnalité ou l'interface doit régénérer ces captures et mettre à jour le README.
@@ -315,6 +317,42 @@ Voir [`docs/cadrage.md`](docs/cadrage.md). La version Python reste en service ju
 
     cd RadioEncoder
     dotnet test
+
+#### Dashboard
+
+    cd RadioEncoder
+    dotnet run --project src/RadioEncoder.Service   # capture, diffusion, enregistrement
+    dotnet run --project src/RadioEncoder.Web       # dashboard : http://<encodeur>:8081
+
+Les deux programmes sont séparés : arrêter ou planter le dashboard ne coupe pas la diffusion. Ils communiquent par un
+socket Unix local, et doivent tourner avec le même utilisateur (ou le même groupe et le même réglage de socket).
+Le port 8081 laisse le 8080 à la version Python, qui reste en service.
+
+![Dashboard v2](docs/screenshots/v2-dashboard.png)
+
+Sous les vu-mètres : LUFS momentané, court terme et intégré, corrélation gauche/droite et indication mono.
+Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant **SAT** par canal signale la saturation.
+
+![Alertes audio](docs/screenshots/v2-alertes.png)
+
+| Enregistrement | Choix du dossier |
+|---|---|
+| ![Enregistrement v2](docs/screenshots/v2-enregistrement.png) | ![Explorateur v2](docs/screenshots/v2-explorateur.png) |
+
+| Clé | Programme | Défaut | Rôle |
+|---|---|---|---|
+| `Station:Name`, `Station:Logo` | Web | `Radio`, *(vide)* | Nom et logo affichés (PNG, JPEG, WebP, SVG) |
+| `Urls` | Web | `http://0.0.0.0:8081` | Adresse d'écoute |
+| `Dashboard:Socket` | Web | *(vide)* | Socket du service ; vide = même défaut que le service |
+| `Api:Socket` | Service | *(vide)* | Vide = `$XDG_RUNTIME_DIR/radio-encoder/api.sock` |
+| `Api:AllowedRoots` | Service | dossier personnel, `/media`, `/mnt` | Dossiers où parcourir, créer et enregistrer |
+
+En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedRoots__0`).
+
+Comme la version Python, le dashboard est prévu pour le **réseau local de la régie** et n'a pas encore
+d'authentification (étape 8) : limiter le port `8081` au sous-réseau, sans l'exposer sur Internet.
+
+Le titre en cours reviendra avec la liste des titres (étape 7).
 
 #### Diffusion
 
@@ -350,7 +388,7 @@ La diffusion reprend toujours en direct, sans rejouer le son de la coupure.
 
 Pendant l'enregistrement, le son est écrit en PCM brut (environ 690 Mo/h) dans un dossier caché `.encoder-recording-*`,
 à côté du fichier final. L'encodage en WAV, FLAC ou MP3 a lieu à l'arrêt : prévoir aussi la place du fichier final.
-Les commandes (démarrer, pause, reprendre, arrêter) arriveront avec le dashboard, à l'étape 5.
+Les commandes (démarrer, pause, reprendre, arrêter) se font depuis le dashboard.
 
 | Clé | Défaut | Rôle |
 |---|---|---|
@@ -373,7 +411,7 @@ Le service mesure en continu le son capturé : niveaux crête, forme d'onde, LUF
 intégré, corrélation gauche/droite et indicateur mono. Le LUFS intégré repart de zéro au démarrage de la diffusion,
 pas lors d'une reconnexion. Une panne des mesures n'arrête ni la diffusion ni l'enregistrement.
 
-Les alertes sont écrites dans le journal, au début et à la fin. L'affichage arrivera avec le dashboard, à l'étape 5.
+Les alertes sont écrites dans le journal, au début et à la fin, et affichées sur le dashboard, sans aucun son.
 
 | Alerte | Condition par défaut | Réglages |
 |---|---|---|

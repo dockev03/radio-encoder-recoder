@@ -3,6 +3,7 @@ using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
+using RadioEncoder.Service.Api;
 
 namespace RadioEncoder.Service;
 
@@ -34,6 +35,10 @@ public static class EncoderHost
         builder.Services.AddHostedService<StreamWorker>();
         builder.Services.AddSingleton<Recorder>();
         builder.Services.AddHostedService(s => s.GetRequiredService<Recorder>());
+
+        builder.Services.AddOptions<ApiOptions>().BindConfiguration(ApiOptions.Section);
+        builder.Services.AddSingleton<EncoderApi>();
+        builder.Services.AddHostedService<ApiServer>();
         return builder;
     }
 

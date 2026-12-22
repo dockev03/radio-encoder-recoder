@@ -1,0 +1,367 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
+using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Folders;
+using RadioEncoder.Core.Metering;
+using RadioEncoder.Core.Recording;
+using RadioEncoder.Core.Streaming;
+
+namespace RadioEncoder.Service.Api;
+
+/// <summary>Routes de l'API locale.</summary>
+public sealed class EncoderApi
+{
+    private readonly EncoderStatus _status;
+    private readonly AudioMeter _meter;
+    private readonly Recorder _recorder;
+    private readonly StreamOptions _stream;
+    private readonly MeterOptions _meterOptions;
+    private readonly RecordingOptions _recording;
+    private readonly FolderGuard _guard;
+
+    public EncoderApi(
+        EncoderStatus status,
+        AudioMeter meter,
+        Recorder recorder,
+        IOptions<ApiOptions> api,
+        IOptions<StreamOptions> stream,
+        IOptions<MeterOptions> meterOptions,
+        IOptions<RecordingOptions> recording)
+    {
+        _status = status;
+        _meter = meter;
+        _recorder = recorder;
+        _stream = stream.Value;
+        _meterOptions = meterOptions.Value;
+        _recording = recording.Value;
+
+        string[] roots = api.Value.AllowedRoots.Length > 0 ? api.Value.AllowedRoots : [Home, "/media", "/mnt"];
+        // Le dossier par défaut, choisi à l'installation, reste toujours utilisable.
+        _guard = new([.. roots, _recording.EffectiveDirectory]);
+    }
+
+    private static string Home => Environment.GetFolderPath(
+        Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
+
+    public void Map(IEndpointRouteBuilder routes)
+    {
+        routes.MapGet("/api/status", Status);
+        routes.MapGet("/api/audio", Audio);
+        routes.MapGet("/api/audio/waveform", Waveform);
+        routes.MapGet("/api/recording/status", RecordingState);
+        routes.MapPost("/api/recording/start", StartAsync);
+        routes.MapPost("/api/recording/pause", () => CommandAsync(_recorder.PauseAsync));
+        routes.MapPost("/api/recording/resume", () => CommandAsync(_recorder.ResumeAsync));
+        routes.MapPost("/api/recording/stop", () => CommandAsync(_recorder.StopRecordingAsync));
+        routes.MapGet("/api/filesystem/directories", ListDirectories);
+        routes.MapPost("/api/filesystem/directories", CreateDirectory);
+    }
+
+    private IResult Status()
+    {
+        var capture = _status.Capture;
+        var stream = _status.Stream;
+        return Results.Json(new
+        {
+            Capture = new { State = Name(capture.State), capture.Error },
+            Stream = new
+            {
+                State = Name(stream.State),
+                stream.Error,
+                _stream.AutoStart,
+                Server = _stream.Host.Length > 0 ? $"{_stream.Host}:{_stream.Port}/{_stream.Mount.TrimStart('/')}" : null,
+                Codec = _stream.Codec.ToString().ToUpperInvariant(),
+                Bitrate = _stream.BitrateKbps,
+            },
+            Recording = new { Directory = _recording.EffectiveDirectory },
+        });
+    }
+
+    private IResult Audio()
+    {
+        var meter = _meter.Status;
+        var alerts = meter.Alerts;
+        return Results.Json(new
+        {
+            SourceAvailable = meter.Receiving,
+            Signal = meter.Receiving && Math.Max(meter.LeftDb, meter.RightDb) > _meterOptions.SilenceDb,
+            meter.LeftDb,
+            meter.RightDb,
+            meter.MomentaryLufs,
+            meter.ShortTermLufs,
+            meter.IntegratedLufs,
+            meter.Correlation,
+            meter.Mono,
+            Alerts = new
+            {
+                Silence = alerts.HasFlag(AudioAlerts.Silence),
+                LeftLost = alerts.HasFlag(AudioAlerts.LeftLost),
+                RightLost = alerts.HasFlag(AudioAlerts.RightLost),
+                LeftClipping = alerts.HasFlag(AudioAlerts.LeftClipping),
+                RightClipping = alerts.HasFlag(AudioAlerts.RightClipping),
+                PhaseInverted = alerts.HasFlag(AudioAlerts.PhaseInverted),
+            },
+        });
+    }
+
+    private IResult Waveform() => Results.Json(new
+    {
+        SourceAvailable = _meter.Status.Receiving,
+        Points = _meter.Waveform(),
+    });
+
+    private IResult RecordingState()
+    {
+        var recording = _recorder.Status;
+        return Results.Json(new
+        {
+            Status = Name(recording.State),
+            Reconnecting = recording.SourceLost,
+            recording.File,
+            Format = recording.Format?.ToString().ToLowerInvariant(),
+            Duration = recording.Duration.TotalSeconds,
+            recording.Dropouts,
+            TotalSize = (long)(recording.Duration.TotalSeconds * AudioFormat.BytesPerSecond),
+            DiskFree = FreeSpace(Path.GetDirectoryName(recording.File) ?? _recording.EffectiveDirectory),
+            recording.Error,
+        });
+    }
+
+    public sealed record StartBody(string? Directory, string? Filename, string? Format, string? Collision);
+
+    private async Task<IResult> StartAsync(StartBody body)
+    {
+        if (!TryParse(body.Format, RecordingFormat.Wav, out var format))
+        {
+            return Error(400, "unsupported_format");
+        }
+
+        if (!TryParse(body.Collision, CollisionMode.Error, out var collision))
+        {
+            return Error(400, "invalid_collision_mode");
+        }
+
+        var requested = string.IsNullOrWhiteSpace(body.Directory)
+            ? _recording.EffectiveDirectory
+            : Expand(body.Directory.Trim());
+        if (_guard.Resolve(requested) is not { } directory)
+        {
+            return Error(403, "permission_denied");
+        }
+
+        var request = new RecordingRequest
+        {
+            Directory = directory,
+            FileName = body.Filename,
+            Format = format,
+            Collision = collision,
+        };
+        try
+        {
+            var file = await _recorder.StartRecordingAsync(request);
+            return Results.Json(new { Success = true, File = file });
+        }
+        catch (RecordingException e) when (e.Code == RecordingError.FileExists)
+        {
+            var file = RecordingPath.Build(directory, body.Filename, format, DateTime.Now);
+            return Results.Json(new { Success = false, Error = "file_exists", File = file }, statusCode: 409);
+        }
+        catch (RecordingException e)
+        {
+            return Error(e);
+        }
+    }
+
+    private static async Task<IResult> CommandAsync(Func<Task> command)
+    {
+        try
+        {
+            await command();
+            return Results.Json(new { Success = true });
+        }
+        catch (RecordingException e)
+        {
+            return Error(e);
+        }
+        catch (OperationCanceledException)
+        {
+            return Error(503, "service_stopping");
+        }
+    }
+
+    private IResult ListDirectories(string? path)
+    {
+        if (_guard.Resolve(string.IsNullOrWhiteSpace(path) ? Home : Expand(path.Trim())) is not { } directory)
+        {
+            return Error(403, "permission_denied");
+        }
+
+        // Dossier saisi mais pas encore créé : on remonte au premier parent existant.
+        while (!Directory.Exists(directory)
+            && Path.GetDirectoryName(directory) is { } parent && _guard.Resolve(parent) is not null)
+        {
+            directory = parent;
+        }
+
+        try
+        {
+            var directories = new DirectoryInfo(directory).EnumerateDirectories()
+                .Where(d => !d.Name.StartsWith('.') && _guard.Resolve(d.FullName) is not null)
+                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(d => new { d.Name, Path = d.FullName })
+                .ToArray();
+            var parent = Path.GetDirectoryName(directory);
+            return Results.Json(new
+            {
+                Success = true,
+                Path = directory,
+                Parent = parent is not null && _guard.Resolve(parent) is not null ? parent : null,
+                Writable = IsWritable(directory),
+                Directories = directories,
+                Shortcuts = Shortcuts(),
+            });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Error(403, "permission_denied");
+        }
+        catch (IOException)
+        {
+            return Error(500, "unreadable_directory");
+        }
+    }
+
+    public sealed record CreateDirectoryBody(string? Parent, string? Name);
+
+    private IResult CreateDirectory(CreateDirectoryBody body)
+    {
+        var name = body.Name?.Trim() ?? "";
+        if (name is "" or "." or ".." || name.Contains('/') || name.Contains('\\') || name.Any(char.IsControl))
+        {
+            return Error(400, "invalid_name");
+        }
+
+        var parent = string.IsNullOrWhiteSpace(body.Parent) ? Home : Expand(body.Parent.Trim());
+        if (_guard.Resolve(Path.Combine(parent, name)) is not { } target)
+        {
+            return Error(403, "permission_denied");
+        }
+
+        if (Path.Exists(target))
+        {
+            return Error(409, "already_exists");
+        }
+
+        if (!Directory.Exists(Path.GetDirectoryName(target)))
+        {
+            return Error(500, "create_failed");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(target);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Error(403, "permission_denied");
+        }
+        catch (IOException)
+        {
+            return Error(500, "create_failed");
+        }
+
+        return Results.Json(new { Success = true, Path = target }, statusCode: 201);
+    }
+
+    private object[] Shortcuts()
+    {
+        List<(string Label, string Path)> candidates =
+        [
+            ("Dossier personnel", Home),
+            ("Enregistrements", _recording.EffectiveDirectory),
+            ("Supports amovibles", "/media"),
+            ("Disques montés", "/mnt"),
+        ];
+
+        // Les clés USB sont montées dans /media/<utilisateur>/<volume>.
+        try
+        {
+            var media = new DirectoryInfo(Path.Combine("/media", Environment.UserName));
+            if (media.Exists)
+            {
+                candidates.AddRange(media.EnumerateDirectories().Select(d => (d.Name, d.FullName)));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        return [.. candidates
+            .Where(c => Directory.Exists(c.Path) && _guard.Resolve(c.Path) is not null)
+            .Select(c => new { c.Label, c.Path })];
+    }
+
+    private static string Expand(string path) =>
+        path == "~" ? Home : path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Home, path[2..]) : path;
+
+    private static bool IsWritable(string directory)
+    {
+        try
+        {
+            var probe = Path.Combine(directory, $".encoder-probe-{Guid.NewGuid():N}");
+            using var file = new FileStream(
+                probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static long? FreeSpace(string directory)
+    {
+        for (var current = directory; current is not null; current = Path.GetDirectoryName(current))
+        {
+            if (Directory.Exists(current))
+            {
+                try
+                {
+                    return new DriveInfo(current).AvailableFreeSpace;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryParse<T>(string? value, T fallback, out T result) where T : struct, Enum
+    {
+        result = fallback;
+        return string.IsNullOrEmpty(value)
+            || (!char.IsDigit(value[0]) && Enum.TryParse(value, ignoreCase: true, out result)
+                && Enum.IsDefined(result));
+    }
+
+    private static string Name<T>(T value) where T : struct, Enum =>
+        System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+
+    private static IResult Error(int statusCode, string error, string? message = null) =>
+        Results.Json(new { Success = false, Error = error, Message = message }, statusCode: statusCode);
+
+    private static IResult Error(RecordingException e) => Error(
+        e.Code switch
+        {
+            RecordingError.InvalidRequest => 400,
+            RecordingError.Failed or RecordingError.Empty => 500,
+            _ => 409,
+        },
+        Name(e.Code),
+        e.Message);
+}

@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/RadioEncoder.Service/RadioEncoder.Service.csproj" />
+    <ProjectReference Include="../../src/RadioEncoder.Web/RadioEncoder.Web.csproj" />
   </ItemGroup>
 </Project>
