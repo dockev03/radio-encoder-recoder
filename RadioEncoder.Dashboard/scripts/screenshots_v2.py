@@ -60,6 +60,9 @@ NORMAL = _source(f"0.35*{_WAVE}", f"0.3*{_WAVE}")
 ALERTS = _source(f"1.6*{_WAVE}", f"-0.4*{_WAVE}")
 
 
+SILENCE = _source("0", "0")
+
+
 # Preset de démonstration, identique à l'exemple du README
 FILTERS = (
     "highpass=f=80,"
@@ -219,6 +222,12 @@ def capture(browser, viewport, home, take):
     token = home / "webhook-token"
     token.write_text(_WEBHOOK_TOKEN + "\n")
 
+    backup = home / "secours.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=440:duration=5", "-y", str(backup)],
+        check=True,
+    )
+
     with (
         _Server(("127.0.0.1", 0), _FakeIcecast) as icecast,
         _Server(("127.0.0.1", 0), _FakeAzuraCast) as azuracast,
@@ -235,6 +244,7 @@ def capture(browser, viewport, home, take):
 
         service_env = {
             **base,
+            "BackupFile__Path": str(backup),
             "Capture__InputFormat": "lavfi",
             "LegalRecording__Enabled": "true",
             "Processing__Filters": FILTERS,
@@ -291,6 +301,7 @@ def capture(browser, viewport, home, take):
                 # (wait_for_function est refusé par la CSP de la page.)
                 page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
                 page.locator("#azuracast-listeners").filter(has_text="12").wait_for()
+                page.locator("#backup-status").filter(has_text=re.compile("^PRÊT")).wait_for()
                 page.locator("#legal-status").filter(has_text=re.compile("^EN COURS")).wait_for()
                 take(page, "v2-dashboard", True)
 
@@ -326,6 +337,13 @@ def capture(browser, viewport, home, take):
                 page.goto(WEB_URL)
                 page.wait_for_selector("#audio-alerts:not([hidden])")
                 take(page, "v2-alertes", True)
+
+            with _process(dlls["Service"], {**service_env, "Capture__Source": SILENCE}):
+                _wait_for(f"{WEB_URL}/api/audio", lambda body: '"backup_active":true' in body)
+
+                page.goto(WEB_URL)
+                page.locator("#backup-status").filter(has_text=re.compile("^À L'ANTENNE$")).wait_for()
+                take(page, "v2-secours", True)
 
         azuracast.shutdown()
         icecast.shutdown()

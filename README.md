@@ -435,6 +435,26 @@ Le service peut enregistrer en continu le son de l'antenne de l'encodeur, un fic
 - **Panne** (disque plein, dossier absent) : nouvel essai automatique, journal, dashboard et alerte à distance.
   La diffusion continue, et aucun fichier n'est supprimé avant son échéance.
 
+#### Fichier de secours
+
+Pendant la diffusion, si l'entrée reste muette, un fichier audio local (MP3, WAV, FLAC…) part à l'antenne en boucle,
+depuis son début. Il s'arrête dès que le son revient. Désactivé par défaut.
+
+| Clé (service) | Défaut | Rôle |
+|---|---|---|
+| `BackupFile:Path` | *(vide)* | Chemin absolu du fichier ; vide = désactivé |
+| `BackupFile:SilenceSeconds` | `5` | Durée de blanc avant de le lancer, de 1 à 3600 s |
+
+![Fichier de secours à l'antenne](docs/screenshots/v2-secours.png)
+
+- **Seuil :** `Meter:SilenceDb` (-50 dBFS), sur les deux canaux. Un souffle ou un ronflement plus fort empêche le
+  départ du fichier ; un simple claquement l'arrête, et il faut alors une nouvelle durée de blanc complète.
+- **Son :** le fichier ne passe pas par le traitement du son. Le préparer au niveau de l'antenne.
+- **Enregistrements :** il figure dans l'enregistrement « Antenne », le légal et le LUFS, pas dans le « Brut ».
+- **Carte son perdue :** le fichier n'est pas lancé, la diffusion se déconnecte après 10 s.
+- **Contrôle :** le fichier est essayé au lancement et à chaque modification. S'il est inutilisable, le son d'entrée
+  reste à l'antenne ; dashboard, journal et alerte à distance le signalent.
+
 #### Diffusion
 
 Le service capture le son, l'encode avec FFmpeg et l'envoie à Icecast ou AzuraCast. Il se reconnecte sans limite.
@@ -591,7 +611,7 @@ Un réglage hors limites empêche le démarrage du service, avec un message expl
 #### Alertes à distance
 
 Le service envoie le début et la fin de ces alertes à un webhook (Slack, Mattermost, Discord, n8n…) : blanc, canal
-perdu, diffusion coupée, retour antenne muet ou injoignable. Mettre l'adresse dans un fichier, car elle vaut mot de
+perdu, diffusion coupée, retour antenne muet ou injoignable, fichier de secours à l'antenne ou inutilisable. Mettre l'adresse dans un fichier, car elle vaut mot de
 passe :
 
 ```bash

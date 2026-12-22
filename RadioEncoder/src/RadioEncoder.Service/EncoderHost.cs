@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Alerts;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
+using RadioEncoder.Core.Backup;
 using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
@@ -54,6 +55,15 @@ public static class EncoderHost
 
         builder.Services.AddSingleton(s => new AudioMeter(s.GetRequiredService<IOptions<MeterOptions>>().Value));
         builder.Services.AddSingleton<AntennaMeter>();
+
+        builder.Services.AddOptions<BackupFileOptions>().BindConfiguration(BackupFileOptions.Section)
+            .Validate(o => !o.Enabled || Path.IsPathFullyQualified(o.Path),
+                "BackupFile:Path doit être un chemin absolu.")
+            .Validate(o => o.SilenceSeconds is >= 1 and <= 3600,
+                "BackupFile:SilenceSeconds doit être compris entre 1 et 3600.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<BackupFileStatus>();
+        builder.Services.AddHostedService<BackupFileChecker>();
 
         builder.Services.AddHostedService<ProcessingWorker>();
         builder.Services.AddHostedService<CaptureWorker>();

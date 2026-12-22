@@ -398,10 +398,11 @@ function formatBitrate(
    ========================= */
 
 const ALERT_LABELS = {
-    silence: "BLANC À L'ANTENNE",
+    silence: "BLANC EN ENTRÉE",
     left_lost: "CANAL GAUCHE PERDU",
     right_lost: "CANAL DROIT PERDU",
-    phase_inverted: "OPPOSITION DE PHASE"
+    phase_inverted: "OPPOSITION DE PHASE",
+    backup_active: "FICHIER DE SECOURS À L'ANTENNE"
 };
 
 function renderAlerts(alerts) {
@@ -571,6 +572,37 @@ function renderLegal(legal) {
 }
 
 
+function renderBackup(backup) {
+
+    let [label, color] = ["N/D", ""];
+
+    if (backup?.enabled === false) {
+        label = "DÉSACTIVÉ";
+    } else if (backup?.error) {
+        [label, color] = ["INUTILISABLE", "red"];
+    } else if (backup?.active) {
+        [label, color] = ["À L'ANTENNE", "yellow"];
+    } else if (backup) {
+        [label, color] = [`PRÊT • ${backup.silence_seconds} S`, "green"];
+    }
+
+    setText("backup-status", label);
+
+    const status = document.getElementById("backup-status");
+    const dot = document.getElementById("backup-dot");
+
+    for (const name of ["green", "yellow", "red"]) {
+        status.classList.toggle(`${name}-text`, color === name);
+        dot.classList.toggle(name, color === name);
+    }
+
+    const error = document.getElementById("backup-error");
+
+    error.textContent = backup?.error ?? "";
+    error.hidden = !error.textContent;
+}
+
+
 async function updateDashboard() {
 
     try {
@@ -618,6 +650,7 @@ function renderDashboard(data) {
 
     renderProcessing(data.processing ?? {}, live);
     renderLegal(data.legal);
+    renderBackup(data.backup);
 
     /* État global */
 

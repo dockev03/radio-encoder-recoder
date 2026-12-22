@@ -50,6 +50,19 @@ public sealed class AlertTests
     }
 
     [Fact]
+    public void BackupFile_IsReported_WhenOnAirAndWhenUnusable()
+    {
+        var tracker = new AlertTracker(TimeSpan.FromSeconds(30));
+        IReadOnlyList<AlertChange> Update(bool active, bool failed) => tracker.Update(
+            AudioAlerts.None, true, true, TimeSpan.Zero, backupActive: active, backupFailed: failed);
+
+        Assert.Equal("backup_active", Assert.Single(Update(true, false)).Code);
+        Assert.Equal(
+            [("backup_active", false), ("backup_failed", true)],
+            Update(false, true).Select(c => (c.Code, c.Active)));
+    }
+
+    [Fact]
     public async Task Silence_IsPostedToTheWebhook_AfterARetry()
     {
         var urlFile = Path.GetTempFileName();

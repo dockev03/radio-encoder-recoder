@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Alerts;
+using RadioEncoder.Core.Backup;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
@@ -18,6 +19,7 @@ public sealed class AlertWorker(
     StreamSwitch streamSwitch,
     ReturnStatus returned,
     LegalStatus legal,
+    BackupFileStatus backup,
     StreamTimings timings,
     ILogger<AlertWorker> logger,
     HttpMessageHandler? handler = null) : BackgroundService
@@ -62,7 +64,9 @@ public sealed class AlertWorker(
                 status.Stream.State == StreamState.Live,
                 clock.Elapsed,
                 returned.Fault,
-                legal.Error is not null);
+                legal.Error is not null,
+                backup.Active && levels.Receiving,
+                backup.Error is not null);
             foreach (var change in changes)
             {
                 writer.TryWrite(change);

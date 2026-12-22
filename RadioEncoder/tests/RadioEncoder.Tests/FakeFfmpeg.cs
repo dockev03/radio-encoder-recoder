@@ -17,6 +17,9 @@ internal sealed class FakeFfmpeg : IFfmpeg
     /// <summary>Écoutes du retour antenne : leur sortie est produite sur commande.</summary>
     public ConcurrentQueue<FakeProcess> Listeners { get; } = new();
 
+    /// <summary>Lectures du fichier de secours : leur sortie est produite sur commande.</summary>
+    public ConcurrentQueue<FakeProcess> Backups { get; } = new();
+
     /// <summary>Erreur à simuler au lancement d'un traitement.</summary>
     public string? ProcessorStartError { get; set; }
 
@@ -40,6 +43,13 @@ internal sealed class FakeFfmpeg : IFfmpeg
             var processor = new FakeProcess(echo: false);
             Processors.Enqueue(processor);
             return processor;
+        }
+
+        if (arguments.Contains("-stream_loop"))
+        {
+            var backup = new FakeProcess(echo: false);
+            Backups.Enqueue(backup);
+            return backup;
         }
 
         if (arguments.Contains("-protocol_whitelist"))

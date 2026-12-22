@@ -14,7 +14,7 @@ public sealed class AlertTracker(TimeSpan streamDelay)
     /// <param name="returned">null : retour non écouté ; ses alertes durent tant que la diffusion est demandée.</param>
     public IReadOnlyList<AlertChange> Update(
         AudioAlerts? audio, bool requested, bool live, TimeSpan now, ReturnFault? returned = null,
-        bool legalFailed = false)
+        bool legalFailed = false, bool backupActive = false, bool backupFailed = false)
     {
         List<AlertChange> changes = [];
         if (audio is { } alerts)
@@ -33,6 +33,8 @@ public sealed class AlertTracker(TimeSpan streamDelay)
         }
 
         Set(changes, "legal_failed", "enregistrement légal en panne", legalFailed);
+        Set(changes, "backup_active", "fichier de secours à l'antenne", backupActive);
+        Set(changes, "backup_failed", "fichier de secours inutilisable", backupFailed);
         return changes;
     }
 
