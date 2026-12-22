@@ -345,5 +345,25 @@ def capture(browser, viewport, home, take):
                 page.locator("#backup-status").filter(has_text=re.compile("^À L'ANTENNE$")).wait_for()
                 take(page, "v2-secours", True)
 
+            # PC de secours : le principal était en direct, puis ne répond plus.
+            state = home / ".local/share/radio-encoder"
+            state.mkdir(parents=True, exist_ok=True)
+            (state / "standby.armed").touch()
+            standby_env = {
+                **service_env,
+                "Capture__Source": NORMAL,
+                "Standby__DelaySeconds": "5",
+                "Standby__PrimaryUrl": "http://127.0.0.1:9",
+                "Stream__AutoStart": "false",
+            }
+
+            with _process(dlls["Service"], standby_env):
+                _wait_for(f"{WEB_URL}/api/audio", lambda body: '"standby_active":true' in body)
+
+                page.goto(WEB_URL)
+                page.locator("#standby-status").filter(has_text=re.compile("^INJOIGNABLE")).wait_for()
+                page.locator("#on-air.online").wait_for()
+                take(page, "v2-pc-secours", True)
+
         azuracast.shutdown()
         icecast.shutdown()

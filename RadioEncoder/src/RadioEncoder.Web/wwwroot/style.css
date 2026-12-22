@@ -1984,7 +1984,8 @@ body {
 }
 
 .audio-alerts[hidden],
-.card-error[hidden] {
+.card-error[hidden],
+.status-line[hidden] {
     display: none;
 }
 

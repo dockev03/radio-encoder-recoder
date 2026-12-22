@@ -7,6 +7,7 @@ using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
+using RadioEncoder.Core.Standby;
 using RadioEncoder.Core.Streaming;
 using RadioEncoder.Service.Api;
 
@@ -87,6 +88,17 @@ public static class EncoderHost
             s.GetRequiredService<IOptions<StreamOptions>>().Value.AutoStart,
             s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));
         builder.Services.AddSingleton<StreamCommands>();
+
+        builder.Services.AddOptions<StandbyOptions>().BindConfiguration(StandbyOptions.Section)
+            .Validate(o => !o.Enabled || o.HealthAddress is not null,
+                "Standby:PrimaryUrl doit être une adresse http ou https.")
+            .Validate(o => o.DelaySeconds is >= 5 and <= 3600,
+                "Standby:DelaySeconds doit être compris entre 5 et 3600.")
+            .Validate<IOptions<StreamOptions>>((o, stream) => !o.Enabled || !stream.Value.AutoStart,
+                "Stream:AutoStart doit rester désactivé sur le PC de secours.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<StandbyStatus>();
+        builder.Services.AddHostedService<StandbyWorker>();
 
         builder.Services.AddOptions<AlertOptions>().BindConfiguration(AlertOptions.Section)
             .Validate(o => o.StreamDelaySeconds is >= 1 and <= 3600,

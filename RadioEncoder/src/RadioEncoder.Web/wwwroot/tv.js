@@ -4,7 +4,8 @@ const ALERT_LABELS = {
     left_lost: "CANAL GAUCHE PERDU",
     right_lost: "CANAL DROIT PERDU",
     phase_inverted: "OPPOSITION DE PHASE",
-    backup_active: "FICHIER DE SECOURS À L'ANTENNE"
+    backup_active: "FICHIER DE SECOURS À L'ANTENNE",
+    standby_active: "PC DE SECOURS À L'ANTENNE"
 };
 
 const RECORDING_STATES = {

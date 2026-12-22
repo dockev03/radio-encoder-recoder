@@ -156,6 +156,7 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
         var body = await health.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("down", body.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("requested").ValueKind);
     }
 
     [Fact]
@@ -180,7 +181,9 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.False(alerts.GetProperty("left_clipping").GetBoolean());
         Assert.False(alerts.GetProperty("phase_inverted").GetBoolean());
         Assert.NotEmpty((await GetAsync("/api/audio/waveform")).GetProperty("points").EnumerateArray());
-        Assert.Equal("ok", (await GetAsync("/health")).GetProperty("status").GetString());
+        var health = await GetAsync("/health");
+        Assert.Equal("ok", health.GetProperty("status").GetString());
+        Assert.False(health.GetProperty("requested").GetBoolean());
     }
 
     [Fact]

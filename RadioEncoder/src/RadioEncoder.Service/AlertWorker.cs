@@ -66,7 +66,8 @@ public sealed class AlertWorker(
                 returned.Fault,
                 legal.Error is not null,
                 backup.Active && levels.Receiving,
-                backup.Error is not null);
+                backup.Error is not null,
+                streamSwitch.Origin == StartOrigin.Standby && status.Stream.State == StreamState.Live);
             foreach (var change in changes)
             {
                 writer.TryWrite(change);

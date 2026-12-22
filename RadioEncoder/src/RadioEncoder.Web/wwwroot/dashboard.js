@@ -402,7 +402,8 @@ const ALERT_LABELS = {
     left_lost: "CANAL GAUCHE PERDU",
     right_lost: "CANAL DROIT PERDU",
     phase_inverted: "OPPOSITION DE PHASE",
-    backup_active: "FICHIER DE SECOURS À L'ANTENNE"
+    backup_active: "FICHIER DE SECOURS À L'ANTENNE",
+    standby_active: "PC DE SECOURS À L'ANTENNE"
 };
 
 function renderAlerts(alerts) {
@@ -603,6 +604,37 @@ function renderBackup(backup) {
 }
 
 
+const PRIMARY_STATES = {
+    live: ["EN DIRECT", "green"],
+    stopped: ["ARRÊTÉ", ""],
+    failing: ["HORS ANTENNE", "red"],
+    unreachable: ["INJOIGNABLE", "red"]
+};
+
+
+function renderStandby(standby) {
+
+    document.getElementById("standby-line").hidden = standby?.enabled !== true;
+
+    const [label, color] = PRIMARY_STATES[standby?.primary] ?? ["N/D", ""];
+
+    // Arrêté volontairement, le principal n'a pas besoin de secours.
+    const ready = standby?.primary == null || standby.primary === "stopped"
+        ? ""
+        : standby.armed ? " • SECOURS PRÊT" : " • SECOURS SUSPENDU";
+
+    setText("standby-status", label + ready);
+
+    const status = document.getElementById("standby-status");
+    const dot = document.getElementById("standby-dot");
+
+    for (const name of ["green", "red"]) {
+        status.classList.toggle(`${name}-text`, color === name);
+        dot.classList.toggle(name, color === name);
+    }
+}
+
+
 async function updateDashboard() {
 
     try {
@@ -651,6 +683,7 @@ function renderDashboard(data) {
     renderProcessing(data.processing ?? {}, live);
     renderLegal(data.legal);
     renderBackup(data.backup);
+    renderStandby(data.standby);
 
     /* État global */
 
