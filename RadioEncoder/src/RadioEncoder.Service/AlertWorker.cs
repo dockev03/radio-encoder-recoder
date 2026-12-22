@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Alerts;
 using RadioEncoder.Core.Metering;
+using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
@@ -16,6 +17,7 @@ public sealed class AlertWorker(
     EncoderStatus status,
     StreamSwitch streamSwitch,
     ReturnStatus returned,
+    LegalStatus legal,
     StreamTimings timings,
     ILogger<AlertWorker> logger,
     HttpMessageHandler? handler = null) : BackgroundService
@@ -59,7 +61,8 @@ public sealed class AlertWorker(
                 streamSwitch.Origin is not null,
                 status.Stream.State == StreamState.Live,
                 clock.Elapsed,
-                returned.Fault);
+                returned.Fault,
+                legal.Error is not null);
             foreach (var change in changes)
             {
                 writer.TryWrite(change);
