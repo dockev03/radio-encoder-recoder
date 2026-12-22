@@ -352,6 +352,11 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 
 En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedRoots__0`).
 
+#### État de santé
+
+`GET http://<encodeur>:8081/health`, sans compte : `ok` ou `degraded` (diffusion demandée mais pas en direct, blanc,
+canal perdu) en HTTP 200 ; `down` (service ou capture arrêtés, aucun son reçu) en HTTP 503.
+
 #### Comptes et rôles
 
 Le dashboard est visible par tous sur le réseau ; les commandes sont verrouillées. **Déverrouiller** demande de choisir

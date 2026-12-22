@@ -140,6 +140,7 @@ public static class DashboardHost
         var monitor = app.Services.GetRequiredService<SystemMonitor>();
         var service = app.Services.GetRequiredService<ServiceClient>();
         var sessions = app.Services.GetRequiredService<SessionStore>();
+        HealthEndpoint.Map(app, service);
 
         app.MapGet("/api/status", async (HttpContext context) =>
         {
