@@ -56,6 +56,9 @@ public sealed record RecordingRequest
     public RecordingFormat Format { get; init; } = RecordingFormat.Wav;
 
     public CollisionMode Collision { get; init; } = CollisionMode.Error;
+
+    /// <summary>true : son de l'antenne, avec le traitement s'il est actif ; false : son brut.</summary>
+    public bool Processed { get; init; }
 }
 
 public sealed record RecordingStatus(RecordingState State)
@@ -63,6 +66,8 @@ public sealed record RecordingStatus(RecordingState State)
     public string? File { get; init; }
 
     public RecordingFormat? Format { get; init; }
+
+    public bool Processed { get; init; }
 
     /// <summary>Durée du son enregistré, hors pauses et coupures.</summary>
     public TimeSpan Duration { get; init; }

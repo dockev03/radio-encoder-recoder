@@ -30,15 +30,6 @@ public sealed record MeterStatus
 
     public double RightDb { get; init; } = FloorDb;
 
-    /// <summary>LUFS sur 400 ms ; null : pas assez de son, ou sous -70 LUFS. Idem pour les deux suivants.</summary>
-    public double? MomentaryLufs { get; init; }
-
-    /// <summary>LUFS sur 3 s.</summary>
-    public double? ShortTermLufs { get; init; }
-
-    /// <summary>LUFS depuis le début de la diffusion ou la dernière remise à zéro.</summary>
-    public double? IntegratedLufs { get; init; }
-
     /// <summary>De -1 (opposition de phase) à 1 (mono) ; null si un canal est muet.</summary>
     public double? Correlation { get; init; }
 

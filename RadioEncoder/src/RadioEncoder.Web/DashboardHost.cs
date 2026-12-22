@@ -126,6 +126,9 @@ public static class DashboardHost
                 service, HttpMethod.Post, path, await BodyAsync(request), wait: command != "stop"));
         }
 
+        app.MapPost("/api/processing", async (HttpRequest request) =>
+            await ForwardAsync(service, HttpMethod.Post, "/api/processing", await BodyAsync(request)));
+
         const string Directories = "/api/filesystem/directories";
         app.MapGet(Directories, (HttpRequest request) =>
             ForwardAsync(service, HttpMethod.Get, Directories + request.QueryString.ToUriComponent()));

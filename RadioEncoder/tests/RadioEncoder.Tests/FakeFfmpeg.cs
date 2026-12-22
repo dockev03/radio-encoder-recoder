@@ -11,6 +11,12 @@ internal sealed class FakeFfmpeg : IFfmpeg
 
     public ConcurrentQueue<FakeProcess> Encoders { get; } = new();
 
+    /// <summary>Traitements du son : leur sortie est produite sur commande, comme la capture.</summary>
+    public ConcurrentQueue<FakeProcess> Processors { get; } = new();
+
+    /// <summary>Erreur à simuler au lancement d'un traitement.</summary>
+    public string? ProcessorStartError { get; set; }
+
     /// <summary>Erreur à simuler lors de l'encodage d'un enregistrement.</summary>
     public string? RecordError { get; set; }
 
@@ -19,6 +25,18 @@ internal sealed class FakeFfmpeg : IFfmpeg
         if (arguments[^1] != "pipe:1")
         {
             return new FakeProcess(File.Create(arguments[^1])) { LastError = RecordError };
+        }
+
+        if (arguments.Contains("-af"))
+        {
+            if (ProcessorStartError is { } error)
+            {
+                throw new InvalidOperationException(error);
+            }
+
+            var processor = new FakeProcess(echo: false);
+            Processors.Enqueue(processor);
+            return processor;
         }
 
         var encoder = arguments.Contains("pipe:0");

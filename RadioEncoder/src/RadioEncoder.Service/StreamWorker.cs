@@ -6,13 +6,13 @@ using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
 
-/// <summary>Encode le son capturé, l'envoie au serveur et se reconnecte sans limite.</summary>
+/// <summary>Encode le son de l'antenne, l'envoie au serveur et se reconnecte sans limite.</summary>
 public sealed class StreamWorker(
     IOptions<StreamOptions> options,
     IFfmpeg ffmpeg,
-    AudioHub hub,
+    AntennaHub hub,
     EncoderStatus status,
-    AudioMeter meter,
+    AntennaMeter meter,
     StreamTimings timings,
     ILogger<StreamWorker> logger) : BackgroundService
 {

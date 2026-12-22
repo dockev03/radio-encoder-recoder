@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Folders;
 using RadioEncoder.Core.Metering;
+using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
@@ -15,6 +16,9 @@ public sealed class EncoderApi
 {
     private readonly EncoderStatus _status;
     private readonly AudioMeter _meter;
+    private readonly AntennaMeter _antennaMeter;
+    private readonly ProcessingSwitch _processing;
+    private readonly ILogger<EncoderApi> _logger;
     private readonly Recorder _recorder;
     private readonly StreamOptions _stream;
     private readonly MeterOptions _meterOptions;
@@ -24,14 +28,20 @@ public sealed class EncoderApi
     public EncoderApi(
         EncoderStatus status,
         AudioMeter meter,
+        AntennaMeter antennaMeter,
+        ProcessingSwitch processing,
         Recorder recorder,
         IOptions<ApiOptions> api,
         IOptions<StreamOptions> stream,
         IOptions<MeterOptions> meterOptions,
-        IOptions<RecordingOptions> recording)
+        IOptions<RecordingOptions> recording,
+        ILogger<EncoderApi> logger)
     {
         _status = status;
         _meter = meter;
+        _antennaMeter = antennaMeter;
+        _processing = processing;
+        _logger = logger;
         _recorder = recorder;
         _stream = stream.Value;
         _meterOptions = meterOptions.Value;
@@ -50,6 +60,7 @@ public sealed class EncoderApi
         routes.MapGet("/api/status", Status);
         routes.MapGet("/api/audio", Audio);
         routes.MapGet("/api/audio/waveform", Waveform);
+        routes.MapPost("/api/processing", SetProcessing);
         routes.MapGet("/api/recording/status", RecordingState);
         routes.MapPost("/api/recording/start", StartAsync);
         routes.MapPost("/api/recording/pause", () => CommandAsync(_recorder.PauseAsync));
@@ -75,13 +86,55 @@ public sealed class EncoderApi
                 Codec = _stream.Codec.ToString().ToUpperInvariant(),
                 Bitrate = _stream.BitrateKbps,
             },
+            Processing = Processing(),
             Recording = new { Directory = _recording.EffectiveDirectory },
         });
+    }
+
+    private object Processing()
+    {
+        // Le traitement ne suit le choix de l'opérateur qu'au bloc de son suivant.
+        var current = _status.Processing;
+        var state = !_processing.Enabled ? ProcessingState.Disabled
+            : current.State == ProcessingState.Disabled ? ProcessingState.Starting
+            : current.State;
+        return new
+        {
+            _processing.Available,
+            _processing.Enabled,
+            State = Name(state),
+            Error = state == ProcessingState.Fallback ? current.Error : null,
+        };
+    }
+
+    public sealed record ProcessingBody(bool? Enabled);
+
+    private IResult SetProcessing(ProcessingBody body)
+    {
+        if (body.Enabled is not { } enabled)
+        {
+            return Error(400, "invalid_request");
+        }
+
+        if (enabled && !_processing.Available)
+        {
+            return Error(409, "not_configured", "Aucun preset configuré (Processing:Filters).");
+        }
+
+        var error = _processing.Set(enabled);
+        _logger.LogInformation("Traitement {State} depuis le dashboard.", enabled ? "activé" : "désactivé");
+        if (error is not null)
+        {
+            _logger.LogWarning("Choix du traitement non conservé après un redémarrage : {Error}", error.Message);
+        }
+
+        return Results.Json(new { Success = true, Saved = error is null });
     }
 
     private IResult Audio()
     {
         var meter = _meter.Status;
+        var loudness = _antennaMeter.Status;
         var alerts = meter.Alerts;
         return Results.Json(new
         {
@@ -89,9 +142,9 @@ public sealed class EncoderApi
             Signal = meter.Receiving && Math.Max(meter.LeftDb, meter.RightDb) > _meterOptions.SilenceDb,
             meter.LeftDb,
             meter.RightDb,
-            meter.MomentaryLufs,
-            meter.ShortTermLufs,
-            meter.IntegratedLufs,
+            MomentaryLufs = loudness.Momentary,
+            ShortTermLufs = loudness.ShortTerm,
+            IntegratedLufs = loudness.Integrated,
             meter.Correlation,
             meter.Mono,
             Alerts = new
@@ -121,6 +174,7 @@ public sealed class EncoderApi
             Reconnecting = recording.SourceLost,
             recording.File,
             Format = recording.Format?.ToString().ToLowerInvariant(),
+            recording.Processed,
             Duration = recording.Duration.TotalSeconds,
             recording.Dropouts,
             TotalSize = (long)(recording.Duration.TotalSeconds * AudioFormat.BytesPerSecond),
@@ -129,7 +183,7 @@ public sealed class EncoderApi
         });
     }
 
-    public sealed record StartBody(string? Directory, string? Filename, string? Format, string? Collision);
+    public sealed record StartBody(string? Directory, string? Filename, string? Format, string? Collision, bool? Processed);
 
     private async Task<IResult> StartAsync(StartBody body)
     {
@@ -157,6 +211,7 @@ public sealed class EncoderApi
             FileName = body.Filename,
             Format = format,
             Collision = collision,
+            Processed = body.Processed ?? false,
         };
         try
         {

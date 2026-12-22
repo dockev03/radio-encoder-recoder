@@ -7,59 +7,6 @@ public class AudioMeterTests
 {
     private readonly AudioMeter _meter = new(new MeterOptions());
 
-    // --- Loudness : signaux 1 à 5 d'EBU Tech 3341, tolérance ±0,1 LU ---
-
-    [Theory]
-    [InlineData(-23)]
-    [InlineData(-33)]
-    public void Loudness_OfSteadyTone(double level)
-    {
-        Feed(Signal.Sine(20, level));
-        Assert.Equal(level, _meter.Status.MomentaryLufs!.Value, 0.1);
-        Assert.Equal(level, _meter.Status.ShortTermLufs!.Value, 0.1);
-        Assert.Equal(level, _meter.Status.IntegratedLufs!.Value, 0.1);
-    }
-
-    [Theory]
-    [InlineData(new double[] { 10, -36, 60, -23, 10, -36 })]
-    [InlineData(new double[] { 10, -72, 10, -36, 60, -23, 10, -36, 10, -72 })]
-    [InlineData(new double[] { 20, -26, 20.1, -20, 20, -26 })]
-    public void IntegratedLoudness_IgnoresQuietPassages(double[] durationsAndLevels)
-    {
-        foreach (var part in durationsAndLevels.Chunk(2))
-        {
-            Feed(Signal.Sine(part[0], part[1]));
-        }
-
-        Assert.Equal(-23, _meter.Status.IntegratedLufs!.Value, 0.1);
-    }
-
-    [Fact]
-    public void Loudness_IsUnknown_WithoutEnoughSound()
-    {
-        Feed(Signal.Sine(0.38, -23));
-        Assert.Null(_meter.Status.MomentaryLufs);
-        Feed(Signal.Sine(0.02, -23));
-        Assert.NotNull(_meter.Status.MomentaryLufs);
-        Assert.Null(_meter.Status.ShortTermLufs);
-
-        var silent = new AudioMeter(new MeterOptions());
-        Feed(silent, Signal.Sine(5, 0, 0));
-        Assert.Null(silent.Status.MomentaryLufs);
-        Assert.Null(silent.Status.IntegratedLufs);
-    }
-
-    [Fact]
-    public void ResetIntegrated_ForgetsEarlierSound()
-    {
-        // Pas un multiple de 100 ms : le bloc entamé ne doit pas compter non plus.
-        Feed(Signal.Sine(5.06, -10));
-        _meter.ResetIntegrated();
-        Assert.Null(_meter.Status.IntegratedLufs);
-        Feed(Signal.Sine(5, -30));
-        Assert.Equal(-30, _meter.Status.IntegratedLufs!.Value, 0.1);
-    }
-
     // --- Niveaux, forme d'onde et phase ---
 
     [Fact]
@@ -194,14 +141,11 @@ public class AudioMeterTests
     }
 
     [Fact]
-    public void Interrupt_ClearsEverything_ExceptIntegratedLoudness()
+    public void Interrupt_ClearsEverything()
     {
         Feed(Signal.Sine(12, 0.5, 0));
-        var integrated = _meter.Status.IntegratedLufs;
-        Assert.NotNull(integrated);
-
         _meter.Interrupt();
-        Assert.Equal(new MeterStatus { IntegratedLufs = integrated }, _meter.Status);
+        Assert.Equal(new MeterStatus(), _meter.Status);
         Assert.Empty(_meter.Waveform());
     }
 

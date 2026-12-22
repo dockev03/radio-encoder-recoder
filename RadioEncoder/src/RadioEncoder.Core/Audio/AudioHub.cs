@@ -3,10 +3,10 @@ using System.Threading.Channels;
 namespace RadioEncoder.Core.Audio;
 
 /// <summary>
-/// Distribue le son capturé à plusieurs consommateurs indépendants.
+/// Distribue le son à plusieurs consommateurs indépendants.
 /// Un consommateur lent perd ses blocs les plus anciens, sans bloquer la capture ni les autres.
 /// </summary>
-public sealed class AudioHub
+public class AudioHub
 {
     private readonly Lock _lock = new();
     private Subscription[] _subscriptions = [];

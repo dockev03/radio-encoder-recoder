@@ -88,7 +88,7 @@ public sealed class StreamingTests : IAsyncLifetime
     public async Task AudioPendingDuringConnection_IsNotReplayed()
     {
         await StartAsync();
-        var hub = _host!.Services.GetRequiredService<AudioHub>();
+        var hub = _host!.Services.GetRequiredService<AntennaHub>();
         using var probe = hub.Subscribe(1000);
         using var client = await _server.AcceptAsync(response: null);
 

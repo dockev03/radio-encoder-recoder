@@ -17,6 +17,9 @@ public sealed record RecordingManifest
 
     public bool Overwrite { get; init; }
 
+    /// <summary>Son de l'antenne au lieu du son brut ; conservé pour reprendre avec la même source.</summary>
+    public bool Processed { get; init; }
+
     public RecordingState State { get; init; } = RecordingState.Recording;
 
     public int Dropouts { get; init; }

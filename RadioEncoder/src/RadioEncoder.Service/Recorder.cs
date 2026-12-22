@@ -7,13 +7,14 @@ using RadioEncoder.Core.Streaming;
 namespace RadioEncoder.Service;
 
 /// <summary>
-/// Enregistre le son capturé : segments PCM pendant l'enregistrement, encodage à l'arrêt.
+/// Enregistre le son capturé ou celui de l'antenne, au choix : segments PCM pendant l'enregistrement, encodage à l'arrêt.
 /// Aucune de ses pannes ne doit atteindre la diffusion.
 /// </summary>
 public sealed class Recorder(
     IOptions<RecordingOptions> options,
     IFfmpeg ffmpeg,
     AudioHub hub,
+    AntennaHub antenna,
     EncoderStatus encoder,
     ILogger<Recorder> logger) : IHostedService, IDisposable
 {
@@ -112,6 +113,7 @@ public sealed class Recorder(
             File = file,
             Format = request.Format,
             Overwrite = request.Collision == CollisionMode.Overwrite,
+            Processed = request.Processed,
             WorkDirectory = Path.Combine(Path.GetDirectoryName(file)!, $".encoder-recording-{id}"),
         };
 
@@ -278,7 +280,7 @@ public sealed class Recorder(
         // Sans tampon : le son écrit survit à un arrêt brutal du service.
         var file = new FileStream(
             session.Manifest.NextSegment(), FileMode.CreateNew, FileAccess.Write, FileShare.Read, bufferSize: 0);
-        var audio = hub.Subscribe(BufferedChunks);
+        var audio = (session.Manifest.Processed ? antenna : hub).Subscribe(BufferedChunks);
         session.Audio = audio;
         session.State = RecordingState.Recording;
         session.Writer = Task.Run(() => WriteAsync(session, audio, file));
@@ -635,6 +637,7 @@ public sealed class Recorder(
         {
             File = Manifest.File,
             Format = Manifest.Format,
+            Processed = Manifest.Processed,
             Duration = AudioFormat.Duration(Interlocked.Read(ref _bytes)),
             SourceLost = SourceLost,
             Dropouts = Dropouts,

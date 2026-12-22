@@ -18,6 +18,8 @@ public sealed class MeterWorkerTests : IAsyncLifetime
 
     private AudioMeter Meter => _host!.Services.GetRequiredService<AudioMeter>();
 
+    private AntennaMeter AntennaMeter => _host!.Services.GetRequiredService<AntennaMeter>();
+
     public Task InitializeAsync() => File.WriteAllTextAsync(_passwordFile, "secret");
 
     public async Task DisposeAsync()
@@ -55,12 +57,12 @@ public sealed class MeterWorkerTests : IAsyncLifetime
             $"--Stream:PasswordFile={_passwordFile}");
         var status = _host!.Services.GetRequiredService<EncoderStatus>();
 
-        await PublishUntilAsync(0.5, () => Meter.Status.IntegratedLufs is not null);
+        await PublishUntilAsync(0.5, () => AntennaMeter.Status.Integrated is not null);
         using (await _server.AcceptAsync(FakeIcecast.Accept))
         {
             await Wait.UntilAsync(() => status.Stream.State == StreamState.Live);
-            Assert.Null(Meter.Status.IntegratedLufs);
-            await PublishUntilAsync(0.5, () => Meter.Status.IntegratedLufs is not null);
+            Assert.Null(AntennaMeter.Status.Integrated);
+            await PublishUntilAsync(0.5, () => AntennaMeter.Status.Integrated is not null);
         }
 
         // La coupure n'est vue qu'en envoyant du son, qui sert aussi à se reconnecter.
@@ -68,7 +70,7 @@ public sealed class MeterWorkerTests : IAsyncLifetime
         var publishing = PublishUntilAsync(0.5, () => status.Stream.State == StreamState.Live);
         using var second = await _server.AcceptAsync(FakeIcecast.Accept);
         await publishing;
-        Assert.NotNull(Meter.Status.IntegratedLufs);
+        Assert.NotNull(AntennaMeter.Status.Integrated);
     }
 
     [Fact]

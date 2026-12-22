@@ -1436,7 +1436,8 @@ body {
 
     grid-template-columns:
         minmax(220px, 1.5fr)
-        minmax(150px, 0.5fr)
+        minmax(130px, 0.5fr)
+        minmax(210px, 0.7fr)
         minmax(300px, 2fr);
 
     gap: 16px;
@@ -2061,4 +2062,30 @@ body {
     .loudness {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+.processing-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.processing-toggle {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-light);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.processing-toggle:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.dot:not(.green, .yellow, .red) {
+    background: var(--muted);
 }
