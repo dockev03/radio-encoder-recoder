@@ -160,11 +160,12 @@ public sealed class DashboardTests : IAsyncLifetime
         await SoundUntilAsync(
             async () => (await GetAsync("/api/status")).GetProperty("capture").GetProperty("state").GetString() == "running");
 
-        var start = await PostAsync("/api/recording/start", new { filename = "emission", format = "wav" });
+        var start = await PostAsync("/api/recording/start", new { filename = "emission", format = "wav", processed = true });
         Assert.Equal(HttpStatusCode.OK, start.Status);
         await SoundUntilAsync(async () => (await GetAsync("/api/recording/status")).GetProperty("duration").GetDouble() > 0);
         var status = await GetAsync("/api/recording/status");
         Assert.Equal("recording", status.GetProperty("status").GetString());
+        Assert.True(status.GetProperty("processed").GetBoolean());
         Assert.True(status.GetProperty("total_size").GetInt64() > 0);
         Assert.True(status.GetProperty("disk_free").GetInt64() > 0);
 

@@ -174,6 +174,7 @@ public sealed class EncoderApi
             Reconnecting = recording.SourceLost,
             recording.File,
             Format = recording.Format?.ToString().ToLowerInvariant(),
+            recording.Processed,
             Duration = recording.Duration.TotalSeconds,
             recording.Dropouts,
             TotalSize = (long)(recording.Duration.TotalSeconds * AudioFormat.BytesPerSecond),
@@ -182,7 +183,7 @@ public sealed class EncoderApi
         });
     }
 
-    public sealed record StartBody(string? Directory, string? Filename, string? Format, string? Collision);
+    public sealed record StartBody(string? Directory, string? Filename, string? Format, string? Collision, bool? Processed);
 
     private async Task<IResult> StartAsync(StartBody body)
     {
@@ -210,6 +211,7 @@ public sealed class EncoderApi
             FileName = body.Filename,
             Format = format,
             Collision = collision,
+            Processed = body.Processed ?? false,
         };
         try
         {

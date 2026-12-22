@@ -1344,6 +1344,10 @@ function updateRecordingControls(
         lockSettings;
 
 
+    document.getElementById("recording-sound").disabled =
+        lockSettings;
+
+
     recordingElements.directory.disabled =
         lockSettings;
 
@@ -1462,7 +1466,19 @@ function renderRecordingStatus(
             data.file
         );
 
-    setText("recording-source", data.status === "error" && data.error ? data.error : "AUDIO ENCODEUR");
+    /*
+     * Son enregistré : celui de la session en cours, sinon le choix du formulaire.
+     */
+
+    const sound = document.getElementById("recording-sound");
+
+    if (sound.disabled) {
+        sound.value = data.processed === true ? "processed" : "raw";
+    }
+
+    const source = sound.value === "processed" ? "ANTENNE (AVEC TRAITEMENT)" : "BRUT";
+
+    setText("recording-source", data.status === "error" && data.error ? data.error : source);
 }
 
 
@@ -1595,6 +1611,9 @@ function buildRecordingRequest(
             recordingElements
                 .format
                 .value,
+
+        processed:
+            document.getElementById("recording-sound").value === "processed",
 
         collision:
             collision

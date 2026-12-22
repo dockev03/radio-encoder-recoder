@@ -164,8 +164,10 @@ public sealed class ProcessingTests : IAsyncLifetime
         Assert.True(choice.Enabled);
     }
 
-    [Fact]
-    public async Task Recording_KeepsRawSound()
+    [Theory]
+    [InlineData(false, Raw)]
+    [InlineData(true, Processed)]
+    public async Task Recording_KeepsChosenSound(bool processed, byte expected)
     {
         await StartAsync();
         Switch.Set(true);
@@ -174,15 +176,47 @@ public sealed class ProcessingTests : IAsyncLifetime
         _host!.Services.GetRequiredService<EncoderStatus>().Capture = new(CaptureState.Running);
         var recorder = _host!.Services.GetRequiredService<Recorder>();
         var file = await recorder.StartRecordingAsync(
-            new() { Directory = _base, FileName = "brut", Format = RecordingFormat.Wav });
-        await Wait.UntilAsync(() =>
+            new() { Directory = _base, FileName = "brut", Format = RecordingFormat.Wav, Processed = processed });
+        Assert.Equal(processed, recorder.Status.Processed);
+        for (var i = 0; i < 5; i++)
         {
+            await _ffmpeg.Processors.Last().EmitAsync(Processed);
             Publish();
-            return recorder.Status.Duration > TimeSpan.FromMilliseconds(100);
-        });
+        }
+
+        // Le son traité n'avance qu'avec la capture ; il reste sous le seuil de blocage.
+        await PassUntilAsync(() => recorder.Status.Duration >= TimeSpan.FromMilliseconds(100));
         Assert.Equal(ProcessingState.Active, Status.State);
         await recorder.StopRecordingAsync();
+        Assert.All(await File.ReadAllBytesAsync(file), b => Assert.Equal(expected, b));
+    }
+
+    [Fact]
+    public async Task RecordingOfAntenna_KeepsRawSound_WhenProcessingIsOff()
+    {
+        await StartAsync();
+        _host!.Services.GetRequiredService<EncoderStatus>().Capture = new(CaptureState.Running);
+        var recorder = _host.Services.GetRequiredService<Recorder>();
+        var file = await recorder.StartRecordingAsync(new() { Directory = _base, FileName = "antenne", Processed = true });
+        await PassUntilAsync(() => recorder.Status.Duration > TimeSpan.Zero);
+        await recorder.StopRecordingAsync();
         Assert.All(await File.ReadAllBytesAsync(file), b => Assert.Equal(Raw, b));
+    }
+
+    [Fact]
+    public async Task RecordingOfAntenna_ResumesWithSameSound_AfterRestart()
+    {
+        await StartAsync();
+        _host!.Services.GetRequiredService<EncoderStatus>().Capture = new(CaptureState.Running);
+        var recorder = _host.Services.GetRequiredService<Recorder>();
+        await recorder.StartRecordingAsync(new() { Directory = _base, FileName = "reprise", Processed = true });
+        await PassUntilAsync(() => recorder.Status.Duration > TimeSpan.Zero);
+        await StopAsync();
+
+        await StartAsync();
+        var status = _host!.Services.GetRequiredService<Recorder>().Status;
+        Assert.Equal(RecordingState.Recording, status.State);
+        Assert.True(status.Processed);
     }
 
     private async Task StartAsync(StreamTimings? timings = null, string filters = "volume=1")

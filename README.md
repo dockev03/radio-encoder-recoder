@@ -401,8 +401,8 @@ Exemple neutre (coupe-bas, compresseur, limiteur à -1 dBFS), à régler à l'or
 
 | Son | Utilisé pour |
 |---|---|
-| Entrée (brut) | Enregistrement, vu-mètres, forme d'onde, saturation, blanc, canal perdu, phase |
-| Antenne (traité, ou brut sans traitement) | Diffusion, LUFS |
+| Entrée (brut) | Enregistrement « Brut », vu-mètres, forme d'onde, saturation, blanc, canal perdu, phase |
+| Antenne (traité, ou brut sans traitement) | Diffusion, enregistrement « Antenne », LUFS |
 
 | Situation | Réaction |
 |---|---|
@@ -415,7 +415,12 @@ l'exemple, plus avec des filtres à longue anticipation comme `loudnorm`).
 
 #### Enregistrement
 
-L'enregistrement contient toujours le son brut, sans le traitement de l'antenne.
+Le son enregistré se choisit avant de démarrer, et ne change plus jusqu'à l'arrêt :
+
+- **Brut** (par défaut) : le son d'entrée, sans traitement ;
+- **Antenne (avec traitement)** : le son envoyé à l'antenne. Si le traitement est désactivé ou en panne, c'est le son
+  brut qui est enregistré ; un traitement figé laisse un manque d'environ 2 s, compté comme coupure.
+
 Pendant l'enregistrement, le son est écrit en PCM brut (environ 690 Mo/h) dans un dossier caché `.encoder-recording-*`,
 à côté du fichier final. L'encodage en WAV, FLAC ou MP3 a lieu à l'arrêt : prévoir aussi la place du fichier final.
 Les commandes (démarrer, pause, reprendre, arrêter) se font depuis le dashboard.
