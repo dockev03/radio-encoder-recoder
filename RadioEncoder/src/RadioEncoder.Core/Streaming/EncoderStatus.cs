@@ -1,3 +1,5 @@
+using RadioEncoder.Core.Processing;
+
 namespace RadioEncoder.Core.Streaming;
 
 public enum CaptureState
@@ -26,6 +28,13 @@ public sealed class EncoderStatus
 {
     private volatile CaptureStatus _capture = new(CaptureState.Stopped);
     private volatile StreamStatus _stream = new(StreamState.Stopped);
+    private volatile ProcessingStatus _processing = new(ProcessingState.Disabled);
+
+    public ProcessingStatus Processing
+    {
+        get => _processing;
+        set => _processing = value;
+    }
 
     public CaptureStatus Capture
     {

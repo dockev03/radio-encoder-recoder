@@ -3,7 +3,7 @@ using RadioEncoder.Core.Audio;
 
 namespace RadioEncoder.Core.Metering;
 
-/// <summary>Mesure le son capturé : niveaux, forme d'onde, loudness, phase et alertes. Utilisable depuis plusieurs threads.</summary>
+/// <summary>Mesure le son capturé : niveaux, forme d'onde, phase et alertes. Utilisable depuis plusieurs threads.</summary>
 public sealed class AudioMeter
 {
     private const double FullScale = 32768;
@@ -16,7 +16,6 @@ public sealed class AudioMeter
 
     private readonly Lock _lock = new();
     private readonly Queue<WaveformPoint> _waveform = new(WaveformPoints);
-    private readonly LoudnessMeter _loudness = new();
     private readonly AlertDetector _detector;
     private readonly double _clipping;
     private readonly double _mutedPower;
@@ -58,26 +57,16 @@ public sealed class AudioMeter
         }
     }
 
-    public void ResetIntegrated()
-    {
-        lock (_lock)
-        {
-            _loudness.ResetIntegrated();
-            _status = _status with { IntegratedLufs = null };
-        }
-    }
-
-    /// <summary>Plus de données : efface tout, sauf la mesure intégrée.</summary>
+    /// <summary>Plus de données : efface tout.</summary>
     public void Interrupt()
     {
         lock (_lock)
         {
-            _loudness.Interrupt();
             _detector.Reset();
             _waveform.Clear();
             _leftRun = _rightRun = 0;
             _leftPower = _rightPower = _crossPower = 0;
-            _status = new() { IntegratedLufs = _loudness.Integrated };
+            _status = new();
         }
     }
 
@@ -108,7 +97,6 @@ public sealed class AudioMeter
             rightMean += right;
             leftClipped |= IsClipped(left, ref _leftRun);
             rightClipped |= IsClipped(right, ref _rightRun);
-            _loudness.Add(left, right);
         }
 
         leftMean /= frames;
@@ -149,9 +137,6 @@ public sealed class AudioMeter
             Receiving = true,
             LeftDb = levels.LeftDb,
             RightDb = levels.RightDb,
-            MomentaryLufs = _loudness.Momentary,
-            ShortTermLufs = _loudness.ShortTerm,
-            IntegratedLufs = _loudness.Integrated,
             Correlation = levels.Correlation,
             Alerts = _detector.Update(levels, seconds),
         };

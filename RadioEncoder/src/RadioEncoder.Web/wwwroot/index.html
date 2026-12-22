@@ -212,17 +212,17 @@
                 <div>
                     <span>MOMENTANÉ</span>
                     <strong id="lufs-momentary">--</strong>
-                    <small>LUFS</small>
+                    <small>LUFS antenne</small>
                 </div>
                 <div>
                     <span>COURT TERME</span>
                     <strong id="lufs-short-term">--</strong>
-                    <small>LUFS</small>
+                    <small>LUFS antenne</small>
                 </div>
                 <div>
                     <span>INTÉGRÉ</span>
                     <strong id="lufs-integrated">--</strong>
-                    <small>LUFS</small>
+                    <small>LUFS antenne</small>
                 </div>
                 <div>
                     <span>CORRÉLATION</span>
@@ -268,7 +268,19 @@
                     <strong id="signal-status">INITIALISATION</strong>
                 </div>
 
+                <div class="status-line">
+                    <span>
+                        <i id="processing-dot" class="dot"></i>
+                        TRAITEMENT DU SON
+                    </span>
+                    <span class="processing-control">
+                        <strong id="processing-status">INITIALISATION</strong>
+                        <button type="button" id="processing-toggle" class="processing-toggle" disabled>ACTIVER</button>
+                    </span>
+                </div>
+
                 <div id="capture-error" class="card-error" hidden></div>
+                <div id="processing-error" class="card-error" hidden></div>
 
             </section>
 

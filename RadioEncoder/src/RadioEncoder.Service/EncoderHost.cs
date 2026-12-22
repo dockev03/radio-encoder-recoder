@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Metering;
+using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 using RadioEncoder.Service.Api;
@@ -19,17 +20,25 @@ public static class EncoderHost
 
         builder.Services.AddOptions<RecordingOptions>().BindConfiguration(RecordingOptions.Section);
 
+        builder.Services.AddOptions<ProcessingOptions>().BindConfiguration(ProcessingOptions.Section);
+        builder.Services.AddSingleton(s => new ProcessingSwitch(
+            s.GetRequiredService<IOptions<ProcessingOptions>>().Value,
+            s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));
+
         builder.Services.AddOptions<MeterOptions>().BindConfiguration(MeterOptions.Section).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<MeterOptions>, MeterOptionsValidator>();
 
         builder.Services.AddSingleton<StreamTimings>();
         builder.Services.AddSingleton<EncoderStatus>();
         builder.Services.AddSingleton<AudioHub>();
+        builder.Services.AddSingleton<AntennaHub>();
         builder.Services.AddSingleton<IFfmpeg>(
             s => new Ffmpeg(s.GetRequiredService<IOptions<CaptureOptions>>().Value.FfmpegPath));
 
         builder.Services.AddSingleton(s => new AudioMeter(s.GetRequiredService<IOptions<MeterOptions>>().Value));
+        builder.Services.AddSingleton<AntennaMeter>();
 
+        builder.Services.AddHostedService<ProcessingWorker>();
         builder.Services.AddHostedService<CaptureWorker>();
         builder.Services.AddHostedService<MeterWorker>();
         builder.Services.AddHostedService<StreamWorker>();

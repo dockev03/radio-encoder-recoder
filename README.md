@@ -330,7 +330,7 @@ Le port 8081 laisse le 8080 à la version Python, qui reste en service.
 
 ![Dashboard v2](docs/screenshots/v2-dashboard.png)
 
-Sous les vu-mètres : LUFS momentané, court terme et intégré, corrélation gauche/droite et indication mono.
+Les vu-mètres montrent le son d'entrée. En dessous : LUFS de l'antenne momentané, court terme et intégré, corrélation gauche/droite et indication mono.
 Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant **SAT** par canal signale la saturation.
 
 ![Alertes audio](docs/screenshots/v2-alertes.png)
@@ -350,7 +350,8 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedRoots__0`).
 
 Comme la version Python, le dashboard est prévu pour le **réseau local de la régie** et n'a pas encore
-d'authentification (étape 8) : limiter le port `8081` au sous-réseau, sans l'exposer sur Internet.
+d'authentification (étape 8) : limiter le port `8081` au sous-réseau, sans l'exposer sur Internet. Toute personne sur
+ce réseau peut piloter l'enregistrement et activer ou couper le traitement du son.
 
 Le titre en cours reviendra avec la liste des titres (étape 7).
 
@@ -384,8 +385,37 @@ Réglages dans `appsettings.json`, ou en variables d'environnement (`Stream__Hos
 
 La diffusion reprend toujours en direct, sans rejouer le son de la coupure.
 
+#### Traitement du son
+
+Le son de l'antenne peut passer par une chaîne de filtres FFmpeg (compresseur, limiteur…), activée ou coupée par un
+bouton du dashboard. Le choix est conservé après un redémarrage. **Aucun preset n'est fourni** : tant que
+`Processing:Filters` est vide, le bouton reste grisé et le son part tel quel.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `Processing:Filters` | *(vide)* | Chaîne de [filtres audio FFmpeg](https://ffmpeg.org/ffmpeg-filters.html#Audio-Filters) (option `-af`) |
+
+Exemple neutre (coupe-bas, compresseur, limiteur à -1 dBFS), à régler à l'oreille avant tout direct :
+
+    highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=20:release=250:makeup=4dB,alimiter=limit=-1dB:level=0:latency=1
+
+| Son | Utilisé pour |
+|---|---|
+| Entrée (brut) | Enregistrement, vu-mètres, forme d'onde, saturation, blanc, canal perdu, phase |
+| Antenne (traité, ou brut sans traitement) | Diffusion, LUFS |
+
+| Situation | Réaction |
+|---|---|
+| Activation | Le son brut reste à l'antenne jusqu'au premier son traité |
+| Filtre invalide, FFmpeg arrêté | Son brut à l'antenne ; nouvel essai après 5 s, 30 s, 2 min, puis toutes les 5 min |
+| Traitement figé | Environ 2 s de silence, puis son brut à l'antenne et mêmes nouveaux essais |
+
+Chaque bascule s'entend : le niveau change, et un court instant de son est répété ou sauté (environ 40 ms avec
+l'exemple, plus avec des filtres à longue anticipation comme `loudnorm`).
+
 #### Enregistrement
 
+L'enregistrement contient toujours le son brut, sans le traitement de l'antenne.
 Pendant l'enregistrement, le son est écrit en PCM brut (environ 690 Mo/h) dans un dossier caché `.encoder-recording-*`,
 à côté du fichier final. L'encodage en WAV, FLAC ou MP3 a lieu à l'arrêt : prévoir aussi la place du fichier final.
 Les commandes (démarrer, pause, reprendre, arrêter) se font depuis le dashboard.
@@ -407,8 +437,8 @@ Les commandes (démarrer, pause, reprendre, arrêter) se font depuis le dashboar
 
 #### Mesures et alertes
 
-Le service mesure en continu le son capturé : niveaux crête, forme d'onde, LUFS (EBU R128) momentané, court terme et
-intégré, corrélation gauche/droite et indicateur mono. Le LUFS intégré repart de zéro au démarrage de la diffusion,
+Le service mesure en continu le son capturé (niveaux crête, forme d'onde, corrélation gauche/droite, indicateur mono)
+et le LUFS (EBU R128) du son envoyé à l'antenne : momentané, court terme et intégré. Le LUFS intégré repart de zéro au démarrage de la diffusion,
 pas lors d'une reconnexion. Une panne des mesures n'arrête ni la diffusion ni l'enregistrement.
 
 Les alertes sont écrites dans le journal, au début et à la fin, et affichées sur le dashboard, sans aucun son.

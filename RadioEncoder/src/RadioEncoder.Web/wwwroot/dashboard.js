@@ -583,6 +583,8 @@ function renderDashboard(data) {
     captureError.textContent = capture.state === "lost" ? capture.error ?? "" : "";
     captureError.hidden = !captureError.textContent;
 
+    renderProcessing(data.processing ?? {}, live);
+
     /* État global */
 
     const ready = data.ready === true;
@@ -665,6 +667,101 @@ function renderDashboard(data) {
 
     document.getElementById("network-speed").replaceChildren(download, upload);
 }
+
+
+/* =========================
+   TRAITEMENT DU SON
+   ========================= */
+
+const PROCESSING_STATES = {
+    disabled: ["DÉSACTIVÉ", ""],
+    starting: ["DÉMARRAGE", "yellow"],
+    active: ["ACTIF", "green"],
+    fallback: ["EN PANNE, SON BRUT", "red"]
+};
+
+let processingEnabled = false;
+let processingOnAir = false;
+let processingRequestRunning = false;
+
+function renderProcessing(processing, live) {
+
+    processingEnabled = processing.enabled === true;
+    processingOnAir = live;
+
+    let [label, color] = PROCESSING_STATES[processing.state] ?? ["N/D", ""];
+
+    if (processing.available === false) {
+        label = "AUCUN PRESET";
+    }
+
+    setText("processing-status", label);
+
+    const status = document.getElementById("processing-status");
+    const dot = document.getElementById("processing-dot");
+
+    for (const name of ["green", "yellow", "red"]) {
+        status.classList.toggle(`${name}-text`, color === name);
+        dot.classList.toggle(name, color === name);
+    }
+
+    const error = document.getElementById("processing-error");
+
+    error.textContent = processing.error ?? "";
+    error.hidden = !error.textContent;
+
+    const button = document.getElementById("processing-toggle");
+
+    button.textContent = processingEnabled ? "DÉSACTIVER" : "ACTIVER";
+    button.disabled = processingRequestRunning || processing.available !== true;
+}
+
+
+async function toggleProcessing() {
+
+    const enabled = !processingEnabled;
+
+    if (processingOnAir && !confirm(
+        `${enabled ? "Activer" : "Désactiver"} le traitement pendant le direct ?\n\n`
+        + "Le changement de son s'entendra à l'antenne."
+    )) {
+        return;
+    }
+
+    processingRequestRunning = true;
+    document.getElementById("processing-toggle").disabled = true;
+
+    try {
+
+        const response = await fetch("/api/processing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || result.error || `HTTP ${response.status}`);
+        }
+
+        if (result.saved === false) {
+            alert("Réglage appliqué, mais il sera perdu au prochain redémarrage du service.");
+        }
+
+    } catch (error) {
+
+        console.error("Erreur traitement :", error);
+        alert(`Impossible de modifier le traitement.\n\n${error.message}`);
+
+    } finally {
+
+        processingRequestRunning = false;
+        await updateDashboard();
+    }
+}
+
+document.getElementById("processing-toggle").addEventListener("click", toggleProcessing);
 
 
 /* =========================

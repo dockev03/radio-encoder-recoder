@@ -49,7 +49,7 @@ public sealed class DashboardTests : IAsyncLifetime
         Directory.Delete(_base, recursive: true);
     }
 
-    private async Task StartServiceAsync()
+    private async Task StartServiceAsync(string filters = "")
     {
         var builder = EncoderHost.CreateBuilder([]);
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -58,6 +58,7 @@ public sealed class DashboardTests : IAsyncLifetime
             ["Api:Socket"] = Socket,
             ["Api:AllowedRoots:0"] = _base,
             ["Capture:Source"] = "test",
+            ["Processing:Filters"] = filters,
             ["Recording:Directory"] = Recordings,
             ["Recording:StateDirectory"] = Path.Combine(_base, "state"),
         });
@@ -179,6 +180,44 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, collision.Status);
         Assert.Equal("file_exists", collision.Body.GetProperty("error").GetString());
         Assert.Equal(Path.Combine(Recordings, "emission.wav"), collision.Body.GetProperty("file").GetString());
+    }
+
+    [Fact]
+    public async Task Processing_IsDrivenFromDashboard()
+    {
+        await StartServiceAsync("volume=1");
+        async Task<string?> StateAsync() =>
+            (await GetAsync("/api/status")).GetProperty("processing").GetProperty("state").GetString();
+        Assert.Equal("disabled", await StateAsync());
+
+        var enabled = await PostAsync("/api/processing", new { enabled = true });
+        Assert.Equal(HttpStatusCode.OK, enabled.Status);
+        Assert.True(enabled.Body.GetProperty("saved").GetBoolean());
+        Assert.NotEqual("disabled", await StateAsync());
+        await SoundUntilAsync(async () =>
+        {
+            if (_ffmpeg.Processors.TryPeek(out var processor))
+            {
+                await processor.EmitAsync(1);
+            }
+
+            return await StateAsync() == "active";
+        });
+
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/processing", new { enabled = false })).Status);
+        Assert.Equal("disabled", await StateAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync("/api/processing", new { })).Status);
+    }
+
+    [Fact]
+    public async Task Processing_WithoutPreset_IsRefused()
+    {
+        await StartServiceAsync();
+        Assert.False((await GetAsync("/api/status")).GetProperty("processing").GetProperty("available").GetBoolean());
+        var result = await PostAsync("/api/processing", new { enabled = true });
+        Assert.Equal(HttpStatusCode.Conflict, result.Status);
+        Assert.Equal("not_configured", result.Body.GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("/api/processing", new { enabled = false })).Status);
     }
 
     [Theory]

@@ -17,10 +17,18 @@ public sealed record StreamTimings
     /// <summary>Durée sans donnée avant de relancer la capture.</summary>
     public TimeSpan CaptureStall { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Durée de diffusion à partir de laquelle les échecs précédents sont oubliés.</summary>
+    /// <summary>Durée maximale avant le premier son traité ; certains filtres gardent 3 s d'avance.</summary>
+    public TimeSpan ProcessingStart { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Durée sans son traité avant de repasser au son brut.</summary>
+    public TimeSpan ProcessingStall { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Durée de diffusion ou de traitement à partir de laquelle les échecs précédents sont oubliés.</summary>
     public TimeSpan StableAfter { get; init; } = TimeSpan.FromSeconds(30);
 
     public Func<Exception, int, TimeSpan> StreamRetry { get; init; } = RetryPolicy.ForStream;
 
     public Func<int, TimeSpan> CaptureRetry { get; init; } = RetryPolicy.ForCapture;
+
+    public Func<int, TimeSpan> ProcessingRetry { get; init; } = RetryPolicy.ForProcessing;
 }

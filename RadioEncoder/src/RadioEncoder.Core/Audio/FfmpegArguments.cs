@@ -17,6 +17,16 @@ public static class FfmpegArguments
         "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
     ];
 
+    /// <summary>Filtre le son en continu. Les options d'entrée évitent l'analyse initiale, qui retarderait le son d'une seconde.</summary>
+    public static string[] Process(string filters) =>
+    [
+        "-probesize", "32", "-analyzeduration", "0", "-fflags", "nobuffer",
+        "-f", AudioFormat.FfmpegFormat, "-ar", SampleRate, "-ac", Channels, "-i", "pipe:0",
+        "-af", filters,
+        "-ar", SampleRate, "-ac", Channels,
+        "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
+    ];
+
     public static string[] Encode(StreamOptions options) =>
     [
         "-f", AudioFormat.FfmpegFormat, "-ar", SampleRate, "-ac", Channels, "-i", "pipe:0",

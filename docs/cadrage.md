@@ -11,6 +11,7 @@ Remplacer EasyEffects, BUTT et le dashboard Python par une application unique, s
 - Source : X32, sortie RCA vers l'entrée ligne d'une carte son USB.
 - Diffusion en service isolé du dashboard, sans dépendance à la session GNOME.
 - Traitement du son au choix : X32 ou application (preset fourni plus tard, non bloquant).
+  Activé depuis le dashboard ; l'enregistrement garde le son brut, le LUFS mesure le son de l'antenne.
 - Webhooks AntennaLive : diffusion automatique et enregistrement automatique,
   activables séparément, désactivés par défaut. Commandes manuelles toujours disponibles.
 - Les titres restent envoyés à AzuraCast par AntennaLive, pas par l'encodeur.

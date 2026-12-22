@@ -4,9 +4,14 @@ using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
 
-/// <summary>Mesure le son capturé et journalise les alertes, sans jamais gêner la diffusion ni l'enregistrement.</summary>
-public sealed class MeterWorker(AudioHub hub, AudioMeter meter, StreamTimings timings, ILogger<MeterWorker> logger)
-    : BackgroundService
+/// <summary>Mesure le son capturé et celui de l'antenne, et journalise les alertes, sans jamais gêner la diffusion ni l'enregistrement.</summary>
+public sealed class MeterWorker(
+    AudioHub hub,
+    AudioMeter meter,
+    AntennaHub antenna,
+    AntennaMeter antennaMeter,
+    StreamTimings timings,
+    ILogger<MeterWorker> logger) : BackgroundService
 {
     private const int BufferedChunks = 2 * AudioFormat.ChunksPerSecond;
 
@@ -20,11 +25,41 @@ public sealed class MeterWorker(AudioHub hub, AudioMeter meter, StreamTimings ti
         (AudioAlerts.PhaseInverted, "opposition de phase"),
     ];
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var alerts = AudioAlerts.None;
+        return Task.WhenAll(
+            RunAsync(
+                hub,
+                chunk =>
+                {
+                    var current = meter.Process(chunk.Span).Alerts;
+                    Log(alerts, current);
+                    alerts = current;
+                },
+                () =>
+                {
+                    meter.Interrupt();
+                    alerts = AudioAlerts.None;
+                    logger.LogWarning("Mesures audio interrompues : plus de son reçu, alertes en cours effacées.");
+                },
+                meter.Interrupt,
+                stoppingToken),
+            RunAsync(
+                antenna,
+                chunk => antennaMeter.Process(chunk.Span),
+                antennaMeter.Interrupt,
+                antennaMeter.Interrupt,
+                stoppingToken));
+    }
+
+    private async Task RunAsync(
+        AudioHub source, Action<ReadOnlyMemory<byte>> measure, Action onLoss, Action onStop,
+        CancellationToken stoppingToken)
     {
         try
         {
-            await MeasureAsync(stoppingToken);
+            await MeasureAsync(source, measure, onLoss, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -36,18 +71,18 @@ public sealed class MeterWorker(AudioHub hub, AudioMeter meter, StreamTimings ti
         }
         finally
         {
-            meter.Interrupt();
+            onStop();
         }
     }
 
-    private async Task MeasureAsync(CancellationToken cancellationToken)
+    private async Task MeasureAsync(
+        AudioHub source, Action<ReadOnlyMemory<byte>> measure, Action onLoss, CancellationToken cancellationToken)
     {
-        using var audio = hub.Subscribe(BufferedChunks);
+        using var audio = source.Subscribe(BufferedChunks);
         while (true)
         {
             // Sans limite de temps : l'absence de source est déjà signalée par la capture.
             await audio.Reader.WaitToReadAsync(cancellationToken);
-            var alerts = AudioAlerts.None;
             try
             {
                 while (true)
@@ -56,16 +91,13 @@ public sealed class MeterWorker(AudioHub hub, AudioMeter meter, StreamTimings ti
                         .WaitAsync(timings.MeterLoss, cancellationToken);
                     while (audio.Reader.TryRead(out var chunk))
                     {
-                        var current = meter.Process(chunk.Span).Alerts;
-                        Log(alerts, current);
-                        alerts = current;
+                        measure(chunk);
                     }
                 }
             }
             catch (TimeoutException)
             {
-                meter.Interrupt();
-                logger.LogWarning("Mesures audio interrompues : plus de son reçu, alertes en cours effacées.");
+                onLoss();
             }
         }
     }

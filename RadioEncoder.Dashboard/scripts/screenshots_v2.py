@@ -34,6 +34,14 @@ NORMAL = _source(f"0.35*{_WAVE}", f"0.3*{_WAVE}")
 ALERTS = _source(f"1.6*{_WAVE}", f"-0.4*{_WAVE}")
 
 
+# Preset de démonstration, identique à l'exemple du README
+FILTERS = (
+    "highpass=f=80,"
+    "acompressor=threshold=-20dB:ratio=3:attack=20:release=250:makeup=4dB,"
+    "alimiter=limit=-1dB:level=0:latency=1"
+)
+
+
 class _FakeIcecast(socketserver.BaseRequestHandler):
     def handle(self):
         request = b""
@@ -131,6 +139,7 @@ def capture(browser, viewport, home, take):
         service_env = {
             **base,
             "Capture__InputFormat": "lavfi",
+            "Processing__Filters": FILTERS,
             "Stream__AutoStart": "true",
             "Stream__Host": "127.0.0.1",
             "Stream__Port": str(icecast.server_address[1]),
@@ -153,6 +162,9 @@ def capture(browser, viewport, home, take):
                 _wait_for(f"{WEB_URL}/api/status", lambda body: '"state":"live"' in body)
 
                 page.goto(WEB_URL)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.click("#processing-toggle:not([disabled])")
+                page.locator("#processing-status").filter(has_text=re.compile("^ACTIF$")).wait_for()
                 # Le LUFS court terme demande 3 s de son.
                 # (wait_for_function est refusé par la CSP de la page.)
                 page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
