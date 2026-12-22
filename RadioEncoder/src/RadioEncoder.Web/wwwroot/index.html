@@ -362,10 +362,32 @@
 
                 </div>
 
+                <div id="stream-error" class="card-error" hidden></div>
+
+                <button type="button" id="stream-toggle" class="processing-toggle stream-toggle" disabled>
+                    DÉMARRER LA DIFFUSION
+                </button>
+
             </section>
 
 
         </main>
+
+        <!-- TITRES -->
+
+        <section class="card titles-card">
+
+            <div class="card-title">
+                TITRES
+            </div>
+
+            <div id="titles-empty" class="titles-empty">
+                Aucun titre reçu d'AntennaLive.
+            </div>
+
+            <ol id="titles-list" class="titles-list"></ol>
+
+        </section>
 
     </div>
 
@@ -725,12 +747,31 @@
                 PARAMÈTRES
             </div>
 
-            <div class="settings-placeholder">
-
-                Les paramètres de l'encodeur
-                seront disponibles ici.
-
+            <div class="status-line">
+                <span>
+                    <i id="webhook-dot" class="dot"></i>
+                    WEBHOOKS ANTENNALIVE
+                </span>
+                <strong id="webhook-status">INITIALISATION</strong>
             </div>
+
+            <label class="status-line">
+                <span>DIFFUSION AUTOMATIQUE À LA PRISE D'ANTENNE</span>
+                <input type="checkbox" id="auto-broadcast" class="settings-check" disabled>
+            </label>
+
+            <label class="status-line">
+                <span>ENREGISTREMENT AUTOMATIQUE DU DIRECT</span>
+                <input type="checkbox" id="auto-record" class="settings-check" disabled>
+            </label>
+
+            <label class="status-line">
+                <span>SON DE L'ENREGISTREMENT AUTOMATIQUE</span>
+                <select id="auto-record-sound" class="settings-select" disabled>
+                    <option value="raw">Brut</option>
+                    <option value="processed">Antenne (avec traitement)</option>
+                </select>
+            </label>
 
         </section>
 

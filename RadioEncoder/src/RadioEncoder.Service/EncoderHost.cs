@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Automation;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Processing;
 using RadioEncoder.Core.Recording;
@@ -44,6 +45,20 @@ public static class EncoderHost
         builder.Services.AddHostedService<StreamWorker>();
         builder.Services.AddSingleton<Recorder>();
         builder.Services.AddHostedService(s => s.GetRequiredService<Recorder>());
+
+        builder.Services.AddSingleton(s => new StreamSwitch(
+            s.GetRequiredService<IOptions<StreamOptions>>().Value.AutoStart,
+            s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));
+        builder.Services.AddSingleton<StreamCommands>();
+
+        builder.Services.AddOptions<WebhookOptions>().BindConfiguration(WebhookOptions.Section);
+        builder.Services.AddSingleton(s => new AutomationSettings(
+            s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));
+        builder.Services.AddSingleton<TrackList>();
+        builder.Services.AddSingleton<AutomationService>();
+        builder.Services.AddHostedService(s => s.GetRequiredService<AutomationService>());
+        builder.Services.AddSingleton<WebhookServer>();
+        builder.Services.AddHostedService(s => s.GetRequiredService<WebhookServer>());
 
         builder.Services.AddOptions<ApiOptions>().BindConfiguration(ApiOptions.Section);
         builder.Services.AddSingleton<EncoderApi>();

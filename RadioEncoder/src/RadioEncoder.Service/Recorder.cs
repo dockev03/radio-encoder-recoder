@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Automation;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
@@ -16,10 +17,14 @@ public sealed class Recorder(
     AudioHub hub,
     AntennaHub antenna,
     EncoderStatus encoder,
+    TrackList tracks,
     ILogger<Recorder> logger) : IHostedService, IDisposable
 {
     /// <summary>Absorbe les lenteurs du disque ; au-delà, le son le plus ancien est perdu.</summary>
     private const int BufferedChunks = 30 * AudioFormat.ChunksPerSecond;
+
+    /// <summary>Un titre annoncé juste avant le démarrage joue au début de l'enregistrement.</summary>
+    private static readonly TimeSpan CurrentTrackAge = TimeSpan.FromSeconds(5);
 
     private static readonly TimeSpan SourceGap = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan DiskFlush = TimeSpan.FromSeconds(1);
@@ -114,6 +119,7 @@ public sealed class Recorder(
             Format = request.Format,
             Overwrite = request.Collision == CollisionMode.Overwrite,
             Processed = request.Processed,
+            Automatic = request.Automatic,
             WorkDirectory = Path.Combine(Path.GetDirectoryName(file)!, $".encoder-recording-{id}"),
         };
 
@@ -141,6 +147,11 @@ public sealed class Recorder(
         // Un éventuel enregistrement en erreur reste sur le disque ; il sera retenté au prochain lancement.
         _session = session;
         logger.LogInformation("Enregistrement démarré : {File}", file);
+        if (tracks.Recent(CurrentTrackAge) is { } current)
+        {
+            AppendTitle(session, current);
+        }
+
         return file;
     }
 
@@ -223,6 +234,19 @@ public sealed class Recorder(
             throw new RecordingException(RecordingError.Failed, session.Error, e);
         }
     }
+
+    /// <summary>Ajoute un titre à la liste de l'enregistrement en cours, s'il y en a un.</summary>
+    public async Task AddTrackAsync(Track track)
+    {
+        using var _ = await EnterAsync();
+        if (_session is { State: RecordingState.Recording or RecordingState.Paused } session)
+        {
+            AppendTitle(session, track);
+        }
+    }
+
+    private void AppendTitle(Session session, Track track) => Quietly(() =>
+        TitleFile.Append(Path.Combine(session.Manifest.WorkDirectory, TitleFile.WorkName), session.Status.Duration, track));
 
     public void Dispose()
     {
@@ -517,6 +541,7 @@ public sealed class Recorder(
             manifest = MoveToDestination(manifest);
         }
 
+        MoveTitles(manifest);
         Clean(manifest);
         logger.LogInformation("Enregistrement terminé : {File}", manifest.File);
         return manifest.File;
@@ -594,6 +619,22 @@ public sealed class Recorder(
         }
     }
 
+    /// <summary>La liste des titres suit le fichier final, sous le même nom en .csv.</summary>
+    private void MoveTitles(RecordingManifest manifest)
+    {
+        var titles = Path.Combine(manifest.WorkDirectory, TitleFile.WorkName);
+        if (!File.Exists(titles))
+        {
+            return;
+        }
+
+        var target = Path.ChangeExtension(manifest.File, ".csv");
+        Quietly(() => File.Move(
+            titles,
+            manifest.Overwrite || !Path.Exists(target) ? target : RecordingPath.AvailableCopy(target),
+            manifest.Overwrite));
+    }
+
     /// <summary>Le fichier final est en place : un nettoyage incomplet n'est pas un échec.</summary>
     private void Clean(RecordingManifest manifest)
     {
@@ -638,6 +679,7 @@ public sealed class Recorder(
             File = Manifest.File,
             Format = Manifest.Format,
             Processed = Manifest.Processed,
+            Automatic = Manifest.Automatic,
             Duration = AudioFormat.Duration(Interlocked.Read(ref _bytes)),
             SourceLost = SourceLost,
             Dropouts = Dropouts,
