@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RadioEncoder.Core/RadioEncoder.Core.csproj" />
+    <Project Path="src/RadioEncoder.Service/RadioEncoder.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RadioEncoder.Tests/RadioEncoder.Tests.csproj" />
+  </Folder>
+</Solution>
