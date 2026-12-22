@@ -633,7 +633,7 @@ def start_recording(
         # Même disque que le fichier final : pas de /tmp en RAM
         # (tmpfs) et l'espace libre affiché est le bon.
         _temp_directory = tempfile.mkdtemp(
-            prefix=".vichyradio-recording-",
+            prefix=".encoder-recording-",
             dir=os.path.dirname(_current_file)
         )
 

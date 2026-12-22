@@ -1,4 +1,4 @@
-# Cadrage : encodeur Vichy Radio v2
+# Cadrage : encodeur radio v2
 
 ## Objectif
 
@@ -6,6 +6,7 @@ Remplacer EasyEffects, BUTT et le dashboard Python par une application unique, s
 
 ## Choix validés
 
+- Aucune station en dur : nom et logo paramétrés à l'installation (assistant de l'étape 13).
 - C# / .NET 10, Linux (GNOME), PipeWire conservé, FFmpeg pour l'audio.
 - Source : X32, sortie RCA vers l'entrée ligne d'une carte son USB.
 - Diffusion en service isolé du dashboard, sans dépendance à la session GNOME.

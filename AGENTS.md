@@ -16,7 +16,7 @@ Français, concis. Doute → demander. Plusieurs approches → les présenter, j
 - Jamais de commit sur `main`/`master`/`staging`. Branches `feature/…`, `fix/…`, `docs/…`. Conventional Commits.
 - Nouvelle logique = tests. CI verte avant fusion. Je fusionne : pousser + ouvrir la PR, puis stop.
 - Fonctionnalité/UI modifiée → même PR : `README.md` + captures via `python scripts/screenshots.py`
-  (depuis `VichyRadio.EncoderDashboard/`, ajouter toute nouvelle page au script).
+  (depuis `RadioEncoder.Dashboard/`, ajouter toute nouvelle page au script).
 
 ## Références (lire seulement si utile)
 README.md (projet, install, usage) · docs/installation-pc-encodeur.md · .github/workflows/ci.yml

@@ -94,7 +94,22 @@ body {
 }
 
 
+.station {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+
+.station-logo {
+    max-width: 180px;
+    max-height: 56px;
+    object-fit: contain;
+}
+
+
 .header h1 {
+    text-transform: uppercase;
 
     margin: 0;
 

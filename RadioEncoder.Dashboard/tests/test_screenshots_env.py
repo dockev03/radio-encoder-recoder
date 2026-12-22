@@ -13,13 +13,13 @@ def screenshots(tmp_path, monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    monkeypatch.setattr(module, "FAKE_HOME", tmp_path / "vichyradio")
+    monkeypatch.setattr(module, "FAKE_HOME", tmp_path / "radio")
 
     # Variables restaurées par monkeypatch à la fin du test
     monkeypatch.setenv("HOME", "/home/reel")
     monkeypatch.setenv("USERPROFILE", r"C:\Users\reel")
-    monkeypatch.setenv("VICHY_DASHBOARD_MODE", "PROD")
-    monkeypatch.delenv("VICHY_DASHBOARD_ALLOWED_ROOTS", raising=False)
+    monkeypatch.setenv("ENCODER_DASHBOARD_MODE", "PROD")
+    monkeypatch.delenv("ENCODER_DASHBOARD_ALLOWED_ROOTS", raising=False)
 
     return module
 

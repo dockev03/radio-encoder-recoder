@@ -1,6 +1,6 @@
 # Installation du PC encodeur
 
-Procédure complète pour préparer, de zéro, le PC encodeur de Vichy Radio.
+Procédure complète pour préparer, de zéro, le PC encodeur d'une station de radio.
 Ce poste est un **prérequis** au dashboard : en mode PROD, l'outil ne fait que surveiller et enregistrer une chaîne audio qui doit déjà fonctionner.
 
 > Les valeurs entre `<chevrons>` (IP, utilisateur, serveur AzuraCast…) sont à adapter.
@@ -79,7 +79,7 @@ Activer la **connexion automatique** de cet utilisateur : EasyEffects et BUTT on
     ipv4.addresses <192.168.1.50/24> ipv4.gateway <192.168.1.1> ipv4.dns <192.168.1.1>
   sudo nmcli con up "<connexion>"
   ```
-- **Nom d'hôte** : `sudo hostnamectl set-hostname <vichy-encodeur>`
+- **Nom d'hôte** : `sudo hostnamectl set-hostname <nom-encodeur>`
 - **Heure** : l'horodatage des enregistrements en dépend.
   ```bash
   sudo timedatectl set-timezone Europe/Paris
@@ -203,11 +203,14 @@ Installer ensuite le dashboard et son service systemd utilisateur en suivant le 
 sudo loginctl enable-linger <encodeur>
 ```
 
-Si les enregistrements vont sur un disque externe, le monter sous `/media` ou `/mnt`, ou l'ajouter à `VICHY_DASHBOARD_ALLOWED_ROOTS`.
+Renseigner l'identité de la station dans le service (`ENCODER_STATION_NAME`, `ENCODER_STATION_LOGO`)
+et copier le logo (PNG, JPEG, WebP ou SVG) à l'emplacement indiqué.
+
+Si les enregistrements vont sur un disque externe, le monter sous `/media` ou `/mnt`, ou l'ajouter à `ENCODER_DASHBOARD_ALLOWED_ROOTS`.
 
 ## 11. Watchdog audio
 
-Le dashboard **lit** l'état du watchdog dans `/tmp/vichy-audio-watchdog.json`, mais ne l'écrit pas.
+Le dashboard **lit** l'état du watchdog dans `/tmp/audio-watchdog.json`, mais ne l'écrit pas.
 Ce fichier est produit par un script de watchdog audio **séparé**, propre à l'encodeur.
 
 > ⚠️ **À compléter** : la source de ce script n'est pas versionnée et doit être retrouvée.
@@ -244,7 +247,7 @@ Après un **redémarrage complet** du PC, sans aucune action manuelle :
 lsusb | grep -i 0ccd:0028                         # Aureon présente
 pgrep -x easyeffects && pgrep -x butt             # deux PID affichés
 pactl list short sources | grep easyeffects_source
-systemctl --user status vichy-dashboard           # active (running)
+systemctl --user status encoder-dashboard           # active (running)
 curl -s http://localhost:8080/api/status | head -c 300
 ```
 
@@ -264,5 +267,5 @@ Puis, depuis un poste de la régie, sur `http://<ip-encodeur>:8080` :
 | VU-mètre à plat alors qu'EasyEffects tourne | Profil de l'Aureon sans entrée (pavucontrol → *Configuration*) |
 | BUTT connecté mais flux muet | BUTT n'enregistre pas depuis « Easy Effects Source » (pavucontrol → *Enregistrement*) |
 | Rien ne démarre après un reboot | Connexion automatique désactivée, ou linger non activé |
-| Dashboard inaccessible depuis la régie | `ufw status`, IP de l'encodeur, service `vichy-dashboard` |
-| Enregistrement refusé (`403`) | Dossier hors de `VICHY_DASHBOARD_ALLOWED_ROOTS` |
+| Dashboard inaccessible depuis la régie | `ufw status`, IP de l'encodeur, service `encoder-dashboard` |
+| Enregistrement refusé (`403`) | Dossier hors de `ENCODER_DASHBOARD_ALLOWED_ROOTS` |
