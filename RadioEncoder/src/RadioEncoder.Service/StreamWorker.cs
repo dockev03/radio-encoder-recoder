@@ -1,0 +1,153 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Options;
+using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Streaming;
+
+namespace RadioEncoder.Service;
+
+/// <summary>Encode le son capturé, l'envoie au serveur et se reconnecte sans limite.</summary>
+public sealed class StreamWorker(
+    IOptions<StreamOptions> options,
+    IFfmpeg ffmpeg,
+    AudioHub hub,
+    EncoderStatus status,
+    StreamTimings timings,
+    ILogger<StreamWorker> logger) : BackgroundService
+{
+    /// <summary>Absorbe les à-coups du réseau ; au-delà, le son le plus ancien est perdu.</summary>
+    private const int BufferedChunks = 10 * AudioFormat.ChunksPerSecond;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!options.Value.AutoStart)
+        {
+            logger.LogInformation("Diffusion automatique désactivée (Stream:AutoStart).");
+            return;
+        }
+
+        var failures = 0;
+        try
+        {
+            while (true)
+            {
+                var live = new Stopwatch();
+                try
+                {
+                    await StreamAsync(live, stoppingToken);
+                }
+                catch (AudioLostException e)
+                {
+                    // Pas une panne réseau : on se reconnecte dès le retour du son.
+                    logger.LogWarning("Diffusion interrompue : {Error}", e.Message);
+                    failures = 0;
+                }
+                catch (Exception e) when (!stoppingToken.IsCancellationRequested)
+                {
+                    failures = live.Elapsed >= timings.StableAfter ? 1 : failures + 1;
+                    var delay = timings.StreamRetry(e, failures);
+                    status.Stream = new(StreamState.Reconnecting, e.Message);
+                    logger.LogWarning(
+                        "Diffusion interrompue : {Error} (nouvel essai dans {Delay} s)", e.Message, delay.TotalSeconds);
+                    await Task.Delay(delay, stoppingToken);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            status.Stream = new(StreamState.Stopped);
+        }
+    }
+
+    private async Task StreamAsync(Stopwatch live, CancellationToken cancellationToken)
+    {
+        using var audio = hub.Subscribe(BufferedChunks);
+
+        // Sans son, inutile d'occuper le point de montage. L'erreur précédente reste visible.
+        status.Stream = new(StreamState.WaitingForAudio, status.Stream.Error);
+        await audio.Reader.WaitToReadAsync(cancellationToken);
+
+        status.Stream = new(StreamState.Connecting, status.Stream.Error);
+        using var connection = await IcecastConnection.ConnectAsync(options.Value, timings, cancellationToken);
+        using var encoder = ffmpeg.Start(FfmpegArguments.Encode(options.Value));
+        audio.Drain();
+
+        live.Start();
+        status.Stream = new(StreamState.Live);
+        logger.LogInformation(
+            "En direct sur {Host}:{Port}{Mount}", options.Value.Host, options.Value.Port, options.Value.Mount);
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var feed = FeedAsync(audio, encoder, stop.Token);
+        var send = SendAsync(encoder, connection, stop.Token);
+        var watch = connection.WatchAsync(stop.Token);
+        var first = await Task.WhenAny(watch, feed, send);
+
+        // Tuer FFmpeg débloque les autres tâches, dont les erreurs ne sont que des conséquences.
+        await stop.CancelAsync();
+        encoder.Kill();
+        await Task.WhenAll(watch, feed, send).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await first;
+    }
+
+    private async Task FeedAsync(AudioHub.Subscription audio, IFfmpegProcess encoder, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            ReadOnlyMemory<byte> chunk;
+            try
+            {
+                chunk = await audio.Reader.ReadAsync(cancellationToken).AsTask()
+                    .WaitAsync(timings.AudioLoss, cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                throw new AudioLostException();
+            }
+
+            try
+            {
+                await encoder.Input.WriteAsync(chunk, cancellationToken);
+                await encoder.Input.FlushAsync(cancellationToken);
+            }
+            catch (IOException)
+            {
+                throw EncoderStopped(encoder);
+            }
+        }
+    }
+
+    private async Task SendAsync(IFfmpegProcess encoder, IcecastConnection connection, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[4096];
+        // Plus long que AudioLoss, pour ne pas accuser l'encodeur quand c'est le son qui manque.
+        var encoderStall = timings.AudioLoss * 2;
+        while (true)
+        {
+            int read;
+            try
+            {
+                read = await encoder.Output.ReadAsync(buffer, cancellationToken).AsTask()
+                    .WaitAsync(encoderStall, cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException("L'encodeur FFmpeg ne répond plus.");
+            }
+
+            if (read == 0)
+            {
+                throw EncoderStopped(encoder);
+            }
+
+            await connection.SendAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+    }
+
+    private static IOException EncoderStopped(IFfmpegProcess encoder) =>
+        new(encoder.LastError ?? "FFmpeg s'est arrêté (encodage).");
+
+    private sealed class AudioLostException() : Exception("Plus de son en entrée.");
+}

@@ -316,6 +316,36 @@ Voir [`docs/cadrage.md`](docs/cadrage.md). La version Python reste en service ju
     cd RadioEncoder
     dotnet test
 
+#### Diffusion
+
+Le service capture le son, l'encode avec FFmpeg et l'envoie à Icecast ou AzuraCast. Il se reconnecte sans limite.
+Réglages dans `appsettings.json`, ou en variables d'environnement (`Stream__Host`, `Capture__Source`…) :
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `Capture:Source` | *(vide)* | Source audio (`pactl list short sources`) ; vide = capture désactivée |
+| `Capture:InputFormat` | `pulse` | Format d'entrée FFmpeg (`pulse`, `alsa`…) |
+| `Capture:FfmpegPath` | `ffmpeg` | Chemin de FFmpeg |
+| `Stream:AutoStart` | `false` | Diffuser dès le lancement du service |
+| `Stream:Host`, `Stream:Port` | *(vide)*, `8005` | Serveur de diffusion |
+| `Stream:Tls` | `false` | Connexion chiffrée ; sans elle, le mot de passe circule en clair sur le réseau |
+| `Stream:Mount` | `/` | Point de montage |
+| `Stream:Username` | `source` | Identifiant |
+| `Stream:PasswordFile` | *(vide)* | Fichier contenant le mot de passe (`chmod 600`), relu à chaque connexion |
+| `Stream:StationName` | `Radio` | Nom annoncé au serveur |
+| `Stream:Codec` | `Mp3` | `Mp3`, `Aac` ou `Opus` |
+| `Stream:BitrateKbps` | `192` | Débit, de 32 à 320 |
+
+| Panne | Réaction |
+|---|---|
+| Coupure réseau | Nouvel essai après 1, 2, 5, 10, puis toutes les 30 s |
+| Serveur figé | Connexion coupée après 10 s d'envoi bloqué, soit environ 20 s avec les tampons réseau |
+| Identifiants refusés (401) | Un essai par minute |
+| Point de montage occupé ou accès refusé (403) | Un essai toutes les 10 s ; Liquidsoap (AzuraCast) peut fermer la connexion sans code 403, ce cas suit alors les délais d'une coupure |
+| Plus de son en entrée | Capture relancée ; après 10 s sans son, déconnexion jusqu'à son retour |
+
+La diffusion reprend toujours en direct, sans rejouer le son de la coupure.
+
 ---
 
 ## Contribution
