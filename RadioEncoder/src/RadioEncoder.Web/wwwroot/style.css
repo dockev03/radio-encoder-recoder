@@ -2019,3 +2019,46 @@ body {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+.loudness {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.loudness > div {
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--panel-light);
+}
+
+.loudness span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.loudness strong {
+    margin-right: 6px;
+    font-family: Consolas, monospace;
+    font-size: 20px;
+}
+
+.loudness small {
+    color: var(--muted);
+}
+
+.loudness small span {
+    display: inline;
+}
+
+.loudness small span[hidden] {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .loudness {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

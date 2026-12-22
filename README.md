@@ -330,6 +330,7 @@ Le port 8081 laisse le 8080 à la version Python, qui reste en service.
 
 ![Dashboard v2](docs/screenshots/v2-dashboard.png)
 
+Sous les vu-mètres : LUFS momentané, court terme et intégré, corrélation gauche/droite et indication mono.
 Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant **SAT** par canal signale la saturation.
 
 ![Alertes audio](docs/screenshots/v2-alertes.png)

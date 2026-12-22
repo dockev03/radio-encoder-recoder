@@ -100,6 +100,8 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.DoesNotContain("{{", page);
         Assert.Contains("id=\"left-sat\"", page);
         Assert.Contains("id=\"audio-alerts\"", page);
+        Assert.Contains("id=\"lufs-integrated\"", page);
+        Assert.Contains("id=\"correlation\"", page);
         Assert.Contains("default-src 'self'", response.Headers.GetValues("Content-Security-Policy").Single());
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/static/dashboard.js")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/static/style.css")).StatusCode);
@@ -138,7 +140,13 @@ public sealed class DashboardTests : IAsyncLifetime
         Assert.False(status.GetProperty("stream").GetProperty("auto_start").GetBoolean());
         Assert.Equal(Recordings, status.GetProperty("recording").GetProperty("directory").GetString());
 
-        var alerts = (await GetAsync("/api/audio")).GetProperty("alerts");
+        var audio = await GetAsync("/api/audio");
+        foreach (var key in (string[])["momentary_lufs", "short_term_lufs", "integrated_lufs", "correlation", "mono"])
+        {
+            Assert.True(audio.TryGetProperty(key, out _), key);
+        }
+
+        var alerts = audio.GetProperty("alerts");
         Assert.False(alerts.GetProperty("left_clipping").GetBoolean());
         Assert.False(alerts.GetProperty("phase_inverted").GetBoolean());
         Assert.NotEmpty((await GetAsync("/api/audio/waveform")).GetProperty("points").EnumerateArray());

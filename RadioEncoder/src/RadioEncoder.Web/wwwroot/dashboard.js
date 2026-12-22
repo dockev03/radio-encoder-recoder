@@ -429,6 +429,24 @@ function renderAlerts(alerts) {
 
 
 /* =========================
+   LOUDNESS ET PHASE
+   ========================= */
+
+function renderLoudness(audio) {
+
+    const format = (value, digits) =>
+        value != null ? value.toFixed(digits) : "--";
+
+    setText("lufs-momentary", format(audio.momentary_lufs, 1));
+    setText("lufs-short-term", format(audio.short_term_lufs, 1));
+    setText("lufs-integrated", format(audio.integrated_lufs, 1));
+    setText("correlation", format(audio.correlation, 2));
+
+    document.getElementById("mono").hidden = audio.mono !== true;
+}
+
+
+/* =========================
    AUDIO TEMPS RÉEL
    ========================= */
 
@@ -453,6 +471,7 @@ async function updateAudioMeters() {
         const audio = await response.json();
 
         renderAlerts(audio.alerts ?? {});
+        renderLoudness(audio);
         setSignal(audio.signal === true);
 
         if (audio.source_available !== true) {
@@ -467,6 +486,7 @@ async function updateAudioMeters() {
     } catch (error) {
 
         renderAlerts({});
+        renderLoudness({});
         setSignal(false);
         resetMeter("left");
         resetMeter("right");

@@ -6,6 +6,7 @@ serveur Icecast local : rien n'est lu sur la machine ni envoyé sur le réseau.
 """
 
 import os
+import re
 import shutil
 import socketserver
 import subprocess
@@ -152,6 +153,9 @@ def capture(browser, viewport, home, take):
                 _wait_for(f"{WEB_URL}/api/status", lambda body: '"state":"live"' in body)
 
                 page.goto(WEB_URL)
+                # Le LUFS court terme demande 3 s de son.
+                # (wait_for_function est refusé par la CSP de la page.)
+                page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
                 take(page, "v2-dashboard", True)
 
                 page.click('[data-page="recording-page"]')
