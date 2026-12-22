@@ -42,7 +42,7 @@ Hors périmètre : F14 (voyant ON AIR physique).
 | 2 | Service de diffusion, reconnexion (S1) | Avancé |
 | 3 | Enregistrement et récupération après crash (S3, F4) | Avancé |
 | 4 | Mesures audio, détections, LUFS, phase (S4, F1, F9, F13) | Avancé |
-| 5 | Dashboard web à parité (S4) | Éco |
+| 5 | Dashboard web à parité (S4), voyant SAT par canal et alertes audio (F1, F13) | Éco |
 | 6 | Traitement du son (S2) | Avancé |
 | 7 | Webhooks AntennaLive et liste des titres (S5, F10) | Avancé |
 | 8 | Comptes, rôles et journal (F7, F6) | Avancé |

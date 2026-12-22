@@ -367,6 +367,23 @@ Les commandes (démarrer, pause, reprendre, arrêter) arriveront avec le dashboa
 | Disque plein ou encodage impossible | Son conservé ; nouvel essai à la demande ou au prochain lancement |
 | Disque externe absent au lancement | Son conservé ; nouvel essai au prochain lancement |
 
+#### Mesures et alertes
+
+Le service mesure en continu le son capturé : niveaux crête, forme d'onde, LUFS (EBU R128) momentané, court terme et
+intégré, corrélation gauche/droite et indicateur mono. Le LUFS intégré repart de zéro au démarrage de la diffusion,
+pas lors d'une reconnexion. Une panne des mesures n'arrête ni la diffusion ni l'enregistrement.
+
+Les alertes sont écrites dans le journal, au début et à la fin. L'affichage arrivera avec le dashboard, à l'étape 5.
+
+| Alerte | Condition par défaut | Réglages |
+|---|---|---|
+| Blanc | Deux canaux sous -50 dBFS pendant 10 s | `Meter:SilenceDb`, `Meter:SilenceSeconds` |
+| Canal perdu | Un canal sous -50 dBFS, l'autre 20 dB au-dessus, pendant 10 s (hors pauses du son) | `Meter:ChannelGapDb`, `Meter:ChannelLostSeconds` |
+| Saturation, par canal | 3 échantillons consécutifs à -0,1 dBFS ou plus ; maintenue 5 s | `Meter:ClippingDb`, `Meter:ClippingHoldSeconds` |
+| Opposition de phase | Corrélation sous -0,5 pendant 5 s | `Meter:PhaseCorrelation`, `Meter:PhaseSeconds` |
+
+Un réglage hors limites empêche le démarrage du service, avec un message explicite.
+
 ---
 
 ## Contribution

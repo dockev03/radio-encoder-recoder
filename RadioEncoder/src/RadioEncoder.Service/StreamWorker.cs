@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
@@ -11,11 +12,15 @@ public sealed class StreamWorker(
     IFfmpeg ffmpeg,
     AudioHub hub,
     EncoderStatus status,
+    AudioMeter meter,
     StreamTimings timings,
     ILogger<StreamWorker> logger) : BackgroundService
 {
     /// <summary>Absorbe les à-coups du réseau ; au-delà, le son le plus ancien est perdu.</summary>
     private const int BufferedChunks = 10 * AudioFormat.ChunksPerSecond;
+
+    /// <summary>Déjà passé en direct depuis le démarrage de la diffusion : les reconnexions n'effacent pas le LUFS intégré.</summary>
+    private bool _wasLive;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -73,6 +78,12 @@ public sealed class StreamWorker(
         using var connection = await IcecastConnection.ConnectAsync(options.Value, timings, cancellationToken);
         using var encoder = ffmpeg.Start(FfmpegArguments.Encode(options.Value));
         audio.Drain();
+
+        if (!_wasLive)
+        {
+            _wasLive = true;
+            meter.ResetIntegrated();
+        }
 
         live.Start();
         status.Stream = new(StreamState.Live);
