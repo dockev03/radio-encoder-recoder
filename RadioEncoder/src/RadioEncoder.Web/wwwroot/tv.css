@@ -28,3 +28,4 @@ body.tv {
 .tv .card-title { font-size: 2vh; }
 .tv-state { padding: 0 1vw; text-align: center; }
 .tv .sat-led { text-align: center; }
+.tv #recording { font-size: 4vh; }
