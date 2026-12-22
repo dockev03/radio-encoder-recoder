@@ -1,0 +1,28 @@
+[hidden] { display: none !important; }
+
+body.tv {
+    display: flex;
+    flex-direction: column;
+    gap: 2vh;
+    height: 100vh;
+    padding: 3vh 3vw;
+    overflow: hidden;
+}
+
+.tv-header { display: flex; justify-content: space-between; align-items: center; }
+.tv-header h1 { margin: 0; font-size: 5vh; text-transform: uppercase; }
+.tv .station-logo { max-width: 20vw; max-height: 9vh; }
+.tv-clock { font-family: Consolas, monospace; font-size: 7vh; }
+.tv-alerts { padding: 2vh; border-radius: 8px; background: var(--red); font-size: 4vh; font-weight: 800; text-align: center; }
+.tv-main { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 2vh; min-height: 0; }
+.tv-states { display: grid; grid-template-columns: 2fr 1fr; gap: 2vw; }
+.tv-state { display: flex; justify-content: center; align-items: center; gap: 1vw; min-height: 22vh; font-size: 5vh; font-weight: 800; }
+#on-air { font-size: 10vh; color: var(--muted); }
+#on-air.live { background: var(--red); color: var(--text); }
+#recording.active { border-color: var(--red); color: var(--red); }
+.tv .vu-row { grid-template-columns: 3vw 1fr 11vw 6vw; align-items: center; gap: 1vw; }
+.tv .meter-track { height: 6vh; }
+.tv .vu-channel, .tv .vu-value, .tv .sat-led { font-size: 3vh; }
+.tv-lufs { margin-top: 2vh; font-size: 3vh; text-align: right; }
+.tv-infos { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; font-size: 4vh; }
+.tv .card-title { font-size: 2vh; }

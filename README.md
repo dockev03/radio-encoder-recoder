@@ -337,6 +337,12 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 
 ![Automatisation](docs/screenshots/v2-automatisation.png)
 
+**Écran TV :** `http://<encodeur>:8081/tv` affiche en plein écran, sans compte et sans commande : l'état à l'antenne,
+l'enregistrement, les vu-mètres, les alertes, le titre en cours et la prochaine émission. Prévu pour un écran 16:9
+avec un navigateur récent (`F11` pour le plein écran).
+
+![Écran TV](docs/screenshots/v2-tv.png)
+
 | Enregistrement | Choix du dossier |
 |---|---|
 | ![Enregistrement v2](docs/screenshots/v2-enregistrement.png) | ![Explorateur v2](docs/screenshots/v2-explorateur.png) |
