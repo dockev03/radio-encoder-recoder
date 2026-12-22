@@ -10,4 +10,10 @@ public static class AudioFormat
     /// <summary>Blocs de 20 ms : toujours un nombre entier d'échantillons stéréo.</summary>
     public const int ChunkBytes = SampleRate / 50 * Channels * sizeof(short);
     public const int ChunksPerSecond = 50;
+
+    /// <summary>Un échantillon stéréo : la plus petite unité qui garde les canaux alignés.</summary>
+    public const int FrameBytes = Channels * sizeof(short);
+    public const int BytesPerSecond = SampleRate * FrameBytes;
+
+    public static TimeSpan Duration(long bytes) => TimeSpan.FromSeconds((double)bytes / BytesPerSecond);
 }

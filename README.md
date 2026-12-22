@@ -346,6 +346,27 @@ Réglages dans `appsettings.json`, ou en variables d'environnement (`Stream__Hos
 
 La diffusion reprend toujours en direct, sans rejouer le son de la coupure.
 
+#### Enregistrement
+
+Pendant l'enregistrement, le son est écrit en PCM brut (environ 690 Mo/h) dans un dossier caché `.encoder-recording-*`,
+à côté du fichier final. L'encodage en WAV, FLAC ou MP3 a lieu à l'arrêt : prévoir aussi la place du fichier final.
+Les commandes (démarrer, pause, reprendre, arrêter) arriveront avec le dashboard, à l'étape 5.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `Recording:Directory` | `~/recordings/manual` | Dossier par défaut (chemin absolu) |
+| `Recording:StateDirectory` | `~/.local/share/radio-encoder` | Suivi des enregistrements non terminés |
+| `Recording:ResumeMinutes` | `10` | Interruption maximale pour reprendre dans le même fichier |
+
+| Panne | Réaction |
+|---|---|
+| Crash ou redémarrage, moins de 10 min | Reprise dans le même fichier ; un enregistrement en pause reste en pause |
+| Crash ou redémarrage, au-delà | Fichier finalisé avec le son sauvé |
+| Coupure de courant | Même reprise ; perte d'environ 1 s de son |
+| Source perdue | L'enregistrement continue à son retour, sans silence ajouté ; la coupure est comptée |
+| Disque plein ou encodage impossible | Son conservé ; nouvel essai à la demande ou au prochain lancement |
+| Disque externe absent au lancement | Son conservé ; nouvel essai au prochain lancement |
+
 ---
 
 ## Contribution

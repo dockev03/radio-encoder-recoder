@@ -19,6 +19,9 @@ public interface IFfmpegProcess : IDisposable
 
     /// <summary>Arrête le processus, ce qui débloque les lectures et écritures en cours.</summary>
     void Kill();
+
+    /// <summary>Attend la fin du processus et retourne son code de sortie.</summary>
+    Task<int> WaitForExitAsync(CancellationToken cancellationToken);
 }
 
 public sealed class Ffmpeg(string path) : IFfmpeg
@@ -87,6 +90,12 @@ public sealed class Ffmpeg(string path) : IFfmpeg
             {
                 // Déjà terminé.
             }
+        }
+
+        public async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
+        {
+            await _process.WaitForExitAsync(cancellationToken);
+            return _process.ExitCode;
         }
 
         public void Dispose()

@@ -4,15 +4,23 @@ using RadioEncoder.Core.Audio;
 
 namespace RadioEncoder.Tests;
 
-/// <summary>FFmpeg simulé : la capture produit du son sur commande, l'encodeur recopie son entrée.</summary>
+/// <summary>FFmpeg simulé : la capture produit du son sur commande, l'encodeur recopie son entrée (vers un fichier s'il enregistre).</summary>
 internal sealed class FakeFfmpeg : IFfmpeg
 {
     public ConcurrentQueue<FakeProcess> Captures { get; } = new();
 
     public ConcurrentQueue<FakeProcess> Encoders { get; } = new();
 
+    /// <summary>Erreur à simuler lors de l'encodage d'un enregistrement.</summary>
+    public string? RecordError { get; set; }
+
     public IFfmpegProcess Start(IReadOnlyList<string> arguments)
     {
+        if (arguments[^1] != "pipe:1")
+        {
+            return new FakeProcess(File.Create(arguments[^1])) { LastError = RecordError };
+        }
+
         var encoder = arguments.Contains("pipe:0");
         var process = new FakeProcess(echo: encoder);
         (encoder ? Encoders : Captures).Enqueue(process);
@@ -27,6 +35,12 @@ internal sealed class FakeFfmpeg : IFfmpeg
         {
             Input = echo ? _output.Writer.AsStream() : Stream.Null;
             Output = _output.Reader.AsStream();
+        }
+
+        public FakeProcess(FileStream file)
+        {
+            Input = file;
+            Output = Stream.Null;
         }
 
         public Stream Input { get; }
@@ -45,6 +59,9 @@ internal sealed class FakeFfmpeg : IFfmpeg
         }
 
         public void Kill() => _output.Writer.Complete();
+
+        public Task<int> WaitForExitAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(LastError is null ? 0 : 1);
 
         public void Dispose()
         {

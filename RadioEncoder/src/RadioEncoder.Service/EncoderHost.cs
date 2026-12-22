@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
@@ -14,6 +15,8 @@ public static class EncoderHost
         builder.Services.AddOptions<StreamOptions>().BindConfiguration(StreamOptions.Section).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<StreamOptions>, StreamOptionsValidator>();
 
+        builder.Services.AddOptions<RecordingOptions>().BindConfiguration(RecordingOptions.Section);
+
         builder.Services.AddSingleton<StreamTimings>();
         builder.Services.AddSingleton<EncoderStatus>();
         builder.Services.AddSingleton<AudioHub>();
@@ -22,6 +25,8 @@ public static class EncoderHost
 
         builder.Services.AddHostedService<CaptureWorker>();
         builder.Services.AddHostedService<StreamWorker>();
+        builder.Services.AddSingleton<Recorder>();
+        builder.Services.AddHostedService(s => s.GetRequiredService<Recorder>());
         return builder;
     }
 
