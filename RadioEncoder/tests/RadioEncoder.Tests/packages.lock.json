@@ -102,6 +102,12 @@
           "RadioEncoder.Core": "[1.0.0, )"
         }
       },
+      "radioencoder.setup": {
+        "type": "Project",
+        "dependencies": {
+          "RadioEncoder.Core": "[1.0.0, )"
+        }
+      },
       "radioencoder.web": {
         "type": "Project"
       }
