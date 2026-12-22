@@ -105,20 +105,25 @@ public static class DashboardHost
     {
         var station = app.Services.GetRequiredService<IOptions<StationOptions>>().Value;
 
-        app.MapGet("/", () =>
+        IResult Page(string file)
         {
             var name = string.IsNullOrWhiteSpace(station.Name) ? "Radio" : station.Name.Trim();
             var logo = Logo(station) is null
                 ? ""
                 : """<img class="station-logo" src="/station/logo" alt="">""";
-            var page = Encoding.UTF8.GetString(Resource("index.html"))
+            var page = Encoding.UTF8.GetString(Resource(file))
                 .Replace("{{station_logo}}", logo)
                 .Replace("{{station_name}}", HtmlEncoder.Default.Encode(name));
             return Results.Content(page, "text/html; charset=utf-8");
-        });
+        }
+
+        app.MapGet("/", () => Page("index.html"));
+        app.MapGet("/tv", () => Page("tv.html"));
 
         app.MapGet("/static/dashboard.js",
             () => Results.Bytes(Resource("dashboard.js"), "text/javascript; charset=utf-8"));
+        app.MapGet("/static/tv.js", () => Results.Bytes(Resource("tv.js"), "text/javascript; charset=utf-8"));
+        app.MapGet("/static/tv.css", () => Results.Bytes(Resource("tv.css"), "text/css; charset=utf-8"));
         app.MapGet("/static/accounts.js",
             () => Results.Bytes(Resource("accounts.js"), "text/javascript; charset=utf-8"));
         app.MapGet("/static/style.css",

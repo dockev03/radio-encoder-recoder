@@ -292,6 +292,13 @@ def capture(browser, viewport, home, take):
                 page.locator("#azuracast-listeners").filter(has_text="12").wait_for()
                 take(page, "v2-dashboard", True)
 
+                tv = browser.new_page(viewport={"width": 1920, "height": 1080})
+                tv.goto(f"{WEB_URL}/tv")
+                tv.locator("#title").filter(has_text=" - ").wait_for()
+                tv.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
+                take(tv, "v2-tv", False)
+                tv.close()
+
                 page.click('[data-page="settings-page"]')
                 page.locator("#auto-broadcast:enabled").check()
                 page.locator("#auto-record:enabled").check()

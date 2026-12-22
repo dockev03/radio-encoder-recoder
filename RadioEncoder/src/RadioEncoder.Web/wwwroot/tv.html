@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{station_name}} - Écran TV</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/tv.css">
+</head>
+<body class="tv">
+
+<header class="tv-header">
+    <div class="station">
+        {{station_logo}}
+        <h1>{{station_name}}</h1>
+    </div>
+    <div id="clock" class="tv-clock">--:--:--</div>
+</header>
+
+<div id="tv-alerts" class="tv-alerts" role="alert" hidden></div>
+
+<main class="tv-main">
+
+    <section class="tv-states">
+        <div id="on-air" class="card tv-state">HORS ANTENNE</div>
+        <div id="recording" class="card tv-state">
+            <span id="recording-state">--</span>
+            <span id="recording-duration"></span>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="vu-row">
+            <div class="vu-channel">L</div>
+            <div class="meter-track"><div id="meter-left" class="meter-fill"></div></div>
+            <div id="left-db" class="vu-value">--</div>
+            <div id="left-sat" class="sat-led">SAT</div>
+        </div>
+        <div class="vu-row">
+            <div class="vu-channel">R</div>
+            <div class="meter-track"><div id="meter-right" class="meter-fill"></div></div>
+            <div id="right-db" class="vu-value">--</div>
+            <div id="right-sat" class="sat-led">SAT</div>
+        </div>
+        <div class="tv-lufs">LUFS court terme <strong id="lufs-short-term">--</strong></div>
+    </section>
+
+    <section class="card tv-infos">
+        <div>
+            <div class="card-title">TITRE EN COURS</div>
+            <strong id="title">--</strong>
+        </div>
+        <div id="next-show" hidden>
+            <div class="card-title">PROCHAINE ÉMISSION</div>
+            <strong id="next">--</strong>
+        </div>
+    </section>
+
+</main>
+
+<script src="/static/tv.js"></script>
+</body>
+</html>

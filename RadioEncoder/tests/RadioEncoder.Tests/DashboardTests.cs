@@ -118,6 +118,22 @@ public sealed class DashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TvPage_IsReadOnly_AndOpenWithoutAccount()
+    {
+        using var anonymous = new HttpClient { BaseAddress = _client.BaseAddress };
+        var page = await anonymous.GetStringAsync("/tv");
+        var script = await anonymous.GetStringAsync("/static/tv.js");
+
+        Assert.Contains("&lt;Radio&gt;", page);
+        Assert.DoesNotContain("{{", page);
+        Assert.DoesNotContain("<button", page);
+        Assert.DoesNotContain("<input", page);
+        Assert.DoesNotContain("<select", page);
+        Assert.DoesNotContain("POST", script);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync("/static/tv.css")).StatusCode);
+    }
+
+    [Fact]
     public async Task Post_WithoutJson_IsRefused()
     {
         using var content = new StringContent("{}", Encoding.UTF8, "text/plain");
