@@ -352,6 +352,21 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 
 En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedRoots__0`).
 
+#### État de santé
+
+`GET http://<encodeur>:8081/health`, sans compte : `ok` ou `degraded` (diffusion demandée mais pas en direct, blanc,
+canal perdu) en HTTP 200 ; `down` (service ou capture arrêtés, aucun son reçu) en HTTP 503.
+
+#### Auditeurs et prochaine émission
+
+Le dashboard lit l'API publique d'AzuraCast (sans clé) et affiche les auditeurs connectés et le temps avant le prochain
+créneau du planning, playlists planifiées comprises.
+
+| Clé (web) | Exemple | Rôle |
+|---|---|---|
+| `AzuraCast:Url` | `https://radio.example.org` | Adresse d'AzuraCast ; vide = carte masquée |
+| `AzuraCast:Station` | `ma_station` | Nom court ou numéro de la station |
+
 #### Comptes et rôles
 
 Le dashboard est visible par tous sur le réseau ; les commandes sont verrouillées. **Déverrouiller** demande de choisir
@@ -546,6 +561,29 @@ Les alertes sont écrites dans le journal, au début et à la fin, et affichées
 | Opposition de phase | Corrélation sous -0,5 pendant 5 s | `Meter:PhaseCorrelation`, `Meter:PhaseSeconds` |
 
 Un réglage hors limites empêche le démarrage du service, avec un message explicite.
+
+#### Alertes à distance
+
+Le service envoie le début et la fin de ces alertes à un webhook (Slack, Mattermost, Discord, n8n…) : blanc, canal
+perdu, diffusion coupée, retour antenne muet ou injoignable. Mettre l'adresse dans un fichier, car elle vaut mot de
+passe :
+
+```bash
+(umask 077 && nano ~/.config/radio-encoder-alertes.url)
+```
+
+| Clé (service) | Défaut | Rôle |
+|---|---|---|
+| `Alerts:WebhookUrlFile` | *(vide)* | Fichier contenant l'adresse, relu à chaque envoi ; vide = aucune alerte |
+| `Alerts:StreamDelaySeconds` | `30` | Durée sans direct avant de signaler la diffusion coupée |
+| `Alerts:ReturnUrl` | *(vide)* | Flux public à écouter pendant le direct, par exemple `https://radio.example.org/listen/ma_station/radio.mp3` ; vide = pas d'écoute |
+| `Alerts:ReturnDelaySeconds` | `30` | Durée muette ou injoignable avant de signaler le retour antenne |
+
+L'écoute télécharge le flux pendant tout le direct (environ 86 Mo/h à 192 kbit/s). Si AzuraCast bascule sur une
+playlist de secours, le flux n'est pas muet : ce cas n'est pas détecté.
+
+Corps envoyé en JSON : `text`, `content`, `station`, `alert`, `active`, `time`. Trois essais, puis abandon (voir les
+logs). Teams Workflows attend un autre format : passer par un relais.
 
 ---
 

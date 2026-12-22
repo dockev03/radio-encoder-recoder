@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using RadioEncoder.Core.Alerts;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
 using RadioEncoder.Core.Journal;
@@ -65,6 +66,19 @@ public static class EncoderHost
             s.GetRequiredService<IOptions<StreamOptions>>().Value.AutoStart,
             s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));
         builder.Services.AddSingleton<StreamCommands>();
+
+        builder.Services.AddOptions<AlertOptions>().BindConfiguration(AlertOptions.Section)
+            .Validate(o => o.StreamDelaySeconds is >= 1 and <= 3600,
+                "Alerts:StreamDelaySeconds doit être compris entre 1 et 3600.")
+            .Validate(o => o.ReturnDelaySeconds is >= 1 and <= 3600,
+                "Alerts:ReturnDelaySeconds doit être compris entre 1 et 3600.")
+            .Validate(o => o.ReturnUrl.Length == 0
+                    || (Uri.TryCreate(o.ReturnUrl, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"),
+                "Alerts:ReturnUrl doit être une adresse http ou https.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<ReturnStatus>();
+        builder.Services.AddHostedService<ReturnWorker>();
+        builder.Services.AddHostedService<AlertWorker>();
 
         builder.Services.AddOptions<WebhookOptions>().BindConfiguration(WebhookOptions.Section);
         builder.Services.AddSingleton(s => new AutomationSettings(

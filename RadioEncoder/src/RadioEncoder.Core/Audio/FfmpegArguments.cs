@@ -17,6 +17,15 @@ public static class FfmpegArguments
         "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
     ];
 
+    /// <summary>Décode un flux réseau, avec abandon après 10 s sans donnée.</summary>
+    public static string[] Listen(string url) =>
+    [
+        "-nostdin",
+        "-protocol_whitelist", "http,https,tcp,tls", "-rw_timeout", "10000000", "-i", url,
+        "-vn", "-ar", SampleRate, "-ac", Channels,
+        "-f", AudioFormat.FfmpegFormat, "-flush_packets", "1", "pipe:1",
+    ];
+
     /// <summary>Filtre le son en continu. Les options d'entrée évitent l'analyse initiale, qui retarderait le son d'une seconde.</summary>
     public static string[] Process(string filters) =>
     [

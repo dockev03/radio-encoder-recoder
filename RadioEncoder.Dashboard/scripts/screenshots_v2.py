@@ -1,10 +1,11 @@
 """
 Captures du dashboard .NET (encodeur v2), appelées par screenshots.py.
 
-Le vrai service tourne avec un son de synthèse (FFmpeg lavfi) et un faux
-serveur Icecast local : rien n'est lu sur la machine ni envoyé sur le réseau.
+Le vrai service tourne avec un son de synthèse (FFmpeg lavfi), un faux
+serveur Icecast et un faux AzuraCast locaux : rien n'est lu sur la machine ni envoyé sur le réseau.
 """
 
+import http.server
 import json
 import os
 import re
@@ -80,6 +81,24 @@ class _FakeIcecast(socketserver.BaseRequestHandler):
 
         while self.request.recv(65536):
             pass
+
+
+class _FakeAzuraCast(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if "schedule" in self.path:
+            body = [{"name": "Matinale", "start_timestamp": int(time.time()) + 3600}]
+        else:
+            body = {"listeners": {"total": 12}}
+
+        data = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
 
 
 class _Server(socketserver.ThreadingTCPServer):
@@ -200,8 +219,12 @@ def capture(browser, viewport, home, take):
     token = home / "webhook-token"
     token.write_text(_WEBHOOK_TOKEN + "\n")
 
-    with _Server(("127.0.0.1", 0), _FakeIcecast) as icecast:
+    with (
+        _Server(("127.0.0.1", 0), _FakeIcecast) as icecast,
+        _Server(("127.0.0.1", 0), _FakeAzuraCast) as azuracast,
+    ):
         threading.Thread(target=icecast.serve_forever, daemon=True).start()
+        threading.Thread(target=azuracast.serve_forever, daemon=True).start()
 
         base = {
             **os.environ,
@@ -227,6 +250,8 @@ def capture(browser, viewport, home, take):
             **base,
             "ASPNETCORE_URLS": WEB_URL,
             "Station__Name": "Radio Démo",
+            "AzuraCast__Url": f"http://127.0.0.1:{azuracast.server_address[1]}",
+            "AzuraCast__Station": "ma_station",
         }
 
         web_log = home / "web.log"
@@ -264,6 +289,7 @@ def capture(browser, viewport, home, take):
                 # Le LUFS court terme demande 3 s de son.
                 # (wait_for_function est refusé par la CSP de la page.)
                 page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
+                page.locator("#azuracast-listeners").filter(has_text="12").wait_for()
                 take(page, "v2-dashboard", True)
 
                 page.click('[data-page="settings-page"]')
@@ -292,4 +318,5 @@ def capture(browser, viewport, home, take):
                 page.wait_for_selector("#audio-alerts:not([hidden])")
                 take(page, "v2-alertes", True)
 
+        azuracast.shutdown()
         icecast.shutdown()
