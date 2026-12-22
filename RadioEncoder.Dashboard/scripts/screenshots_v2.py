@@ -236,6 +236,7 @@ def capture(browser, viewport, home, take):
         service_env = {
             **base,
             "Capture__InputFormat": "lavfi",
+            "LegalRecording__Enabled": "true",
             "Processing__Filters": FILTERS,
             "Stream__AutoStart": "true",
             "Stream__Host": "127.0.0.1",
@@ -290,6 +291,7 @@ def capture(browser, viewport, home, take):
                 # (wait_for_function est refusé par la CSP de la page.)
                 page.locator("#lufs-short-term").filter(has_text=re.compile(r"\d")).wait_for()
                 page.locator("#azuracast-listeners").filter(has_text="12").wait_for()
+                page.locator("#legal-status").filter(has_text=re.compile("^EN COURS")).wait_for()
                 take(page, "v2-dashboard", True)
 
                 tv = browser.new_page(viewport={"width": 1920, "height": 1080})

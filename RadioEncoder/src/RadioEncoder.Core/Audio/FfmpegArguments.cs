@@ -52,6 +52,14 @@ public static class FfmpegArguments
         "-y", file,
     ];
 
+    /// <summary>Enregistrement légal : écrit au fil de l'eau, le fichier reste lisible après un arrêt brutal.</summary>
+    public static string[] Legal(int bitrateKbps, string file) =>
+    [
+        "-f", AudioFormat.FfmpegFormat, "-ar", SampleRate, "-ac", Channels, "-i", "pipe:0",
+        "-c:a", "libmp3lame", "-b:a", string.Create(CultureInfo.InvariantCulture, $"{bitrateKbps}k"),
+        "-f", "mp3", "-flush_packets", "1", "-n", file,
+    ];
+
     public static string ContentType(StreamCodec codec) => codec switch
     {
         StreamCodec.Mp3 => "audio/mpeg",

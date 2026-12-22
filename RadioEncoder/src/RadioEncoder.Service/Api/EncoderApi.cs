@@ -40,6 +40,8 @@ public sealed class EncoderApi
     private readonly MeterOptions _meterOptions;
     private readonly RecordingOptions _recording;
     private readonly FolderGuard _guard;
+    private readonly LegalStatus _legalStatus;
+    private readonly LegalOptions _legal;
 
     public EncoderApi(
         EncoderStatus status,
@@ -58,8 +60,12 @@ public sealed class EncoderApi
         IOptions<StreamOptions> stream,
         IOptions<MeterOptions> meterOptions,
         IOptions<RecordingOptions> recording,
+        LegalStatus legalStatus,
+        IOptions<LegalOptions> legal,
         ILogger<EncoderApi> logger)
     {
+        _legalStatus = legalStatus;
+        _legal = legal.Value;
         _status = status;
         _meter = meter;
         _antennaMeter = antennaMeter;
@@ -227,6 +233,7 @@ public sealed class EncoderApi
             Automation = Automation(),
             Titles = _tracks.Latest(20).Select(t => new { t.Time, t.Artist, t.Title }),
             Recording = new { Directory = _recording.EffectiveDirectory },
+            Legal = new { _legal.Enabled, _legalStatus.Recording, _legalStatus.Error, _legal.RetentionDays },
         });
     }
 

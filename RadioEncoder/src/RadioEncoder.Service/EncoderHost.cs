@@ -62,6 +62,17 @@ public static class EncoderHost
         builder.Services.AddSingleton<Recorder>();
         builder.Services.AddHostedService(s => s.GetRequiredService<Recorder>());
 
+        builder.Services.AddOptions<LegalOptions>().BindConfiguration(LegalOptions.Section)
+            .Validate(o => !o.Enabled || o.RetentionDays is >= 1 and <= 3650,
+                "LegalRecording:RetentionDays doit être compris entre 1 et 3650.")
+            .Validate(o => !o.Enabled || o.BitrateKbps is >= 32 and <= 320,
+                "LegalRecording:BitrateKbps doit être compris entre 32 et 320.")
+            .Validate(o => !o.Enabled || Path.IsPathFullyQualified(o.EffectiveDirectory),
+                "LegalRecording:Directory doit être un chemin absolu.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<LegalStatus>();
+        builder.Services.AddHostedService<LegalRecorder>();
+
         builder.Services.AddSingleton(s => new StreamSwitch(
             s.GetRequiredService<IOptions<StreamOptions>>().Value.AutoStart,
             s.GetRequiredService<IOptions<RecordingOptions>>().Value.EffectiveStateDirectory));

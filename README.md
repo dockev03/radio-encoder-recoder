@@ -415,6 +415,26 @@ Visible par les admins : comptes et codes refusés, commandes et leur auteur, co
 Le service tient le journal, même si le dashboard est arrêté. À l'inverse, si le service est arrêté, les événements des
 comptes ne sont que dans les logs du dashboard.
 
+#### Enregistrement légal
+
+Le service peut enregistrer en continu le son de l'antenne de l'encodeur, un fichier MP3 par heure
+(`legal_2026-12-22_14-00-00.mp3`), puis supprimer les fichiers échus. Désactivé par défaut.
+
+| Clé (service) | Défaut | Rôle |
+|---|---|---|
+| `LegalRecording:Enabled` | `false` | Activer l'enregistrement légal |
+| `LegalRecording:Directory` | `~/recordings/legal` | Dossier des fichiers (chemin absolu) |
+| `LegalRecording:RetentionDays` | `90` | Durée de conservation, de 1 à 3650 jours |
+| `LegalRecording:BitrateKbps` | `128` | Débit MP3, de 32 à 320 |
+
+- **Durée de conservation :** à vérifier dans la convention Arcom de la station.
+- **Place disque :** environ 1,4 Go par jour à 128 kb/s, soit 125 Go pour 90 jours.
+- **Contenu :** seulement le son qui passe par l'encodeur. Ce qu'AzuraCast diffuse de lui-même hors direct n'y est pas.
+- **Purge :** au démarrage et à chaque changement d'heure, sur les seuls fichiers `legal_*.mp3`. Elle se fie à l'horloge
+  de la machine : la garder synchronisée (NTP). Rien n'est purgé si la fonction est désactivée.
+- **Panne** (disque plein, dossier absent) : nouvel essai automatique, journal, dashboard et alerte à distance.
+  La diffusion continue, et aucun fichier n'est supprimé avant son échéance.
+
 #### Diffusion
 
 Le service capture le son, l'encode avec FFmpeg et l'envoie à Icecast ou AzuraCast. Il se reconnecte sans limite.

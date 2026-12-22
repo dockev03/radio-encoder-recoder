@@ -97,4 +97,15 @@ public sealed class AlertTests
             return new(Bodies.Count == 1 ? HttpStatusCode.InternalServerError : HttpStatusCode.OK);
         }
     }
+
+    [Fact]
+    public void LegalRecordingFault_IsRaised_ThenCleared()
+    {
+        var tracker = new AlertTracker(TimeSpan.FromSeconds(30));
+        IReadOnlyList<AlertChange> Update(bool failed) =>
+            tracker.Update(AudioAlerts.None, false, false, TimeSpan.Zero, legalFailed: failed);
+
+        Assert.Equal("legal_failed", Assert.Single(Update(true)).Code);
+        Assert.False(Assert.Single(Update(false)).Active);
+    }
 }

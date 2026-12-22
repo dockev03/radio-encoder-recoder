@@ -53,7 +53,7 @@ Hors périmètre : F14 (voyant ON AIR physique).
 | 8 | Comptes, rôles et journal (F7, F6) | Avancé |
 | 9 | Alertes, `/health`, retour antenne, auditeurs (F2, F8, F5, F11) | Éco |
 | 10 | Écran TV (S6) | Éco |
-| 11 | Enregistrement légal et purge (F3), durée à confirmer (Arcom) | Éco |
+| 11 | Enregistrement légal et purge (F3), 90 jours par défaut, à confirmer (Arcom) | Éco |
 | 12 | Fichier de secours et second encodeur (F12, F15) | Avancé |
 | 13 | Paquet `.deb` et assistant d'installation (S7) | Éco |
 | 14 | Essai continu de plusieurs jours, bascule, BUTT gardé en secours | Avancé |

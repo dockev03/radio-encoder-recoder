@@ -540,6 +540,37 @@ function setText(id, value) {
 }
 
 
+function renderLegal(legal) {
+
+    let [label, color] = ["N/D", ""];
+
+    if (legal?.enabled === false) {
+        label = "DÉSACTIVÉ";
+    } else if (legal?.error) {
+        [label, color] = ["EN PANNE", "red"];
+    } else if (legal?.recording) {
+        [label, color] = [`EN COURS • ${legal.retention_days} J`, "green"];
+    } else if (legal) {
+        [label, color] = ["EN ATTENTE DE SON", "yellow"];
+    }
+
+    setText("legal-status", label);
+
+    const status = document.getElementById("legal-status");
+    const dot = document.getElementById("legal-dot");
+
+    for (const name of ["green", "yellow", "red"]) {
+        status.classList.toggle(`${name}-text`, color === name);
+        dot.classList.toggle(name, color === name);
+    }
+
+    const error = document.getElementById("legal-error");
+
+    error.textContent = legal?.error ?? "";
+    error.hidden = !error.textContent;
+}
+
+
 async function updateDashboard() {
 
     try {
@@ -586,6 +617,7 @@ function renderDashboard(data) {
     captureError.hidden = !captureError.textContent;
 
     renderProcessing(data.processing ?? {}, live);
+    renderLegal(data.legal);
 
     /* État global */
 
