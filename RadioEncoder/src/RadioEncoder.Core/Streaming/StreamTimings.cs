@@ -11,6 +11,9 @@ public sealed record StreamTimings
     /// <summary>Durée sans son avant de déclarer l'entrée perdue.</summary>
     public TimeSpan AudioLoss { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>Durée sans son avant d'effacer les mesures.</summary>
+    public TimeSpan MeterLoss { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Durée sans donnée avant de relancer la capture.</summary>
     public TimeSpan CaptureStall { get; init; } = TimeSpan.FromSeconds(5);
 

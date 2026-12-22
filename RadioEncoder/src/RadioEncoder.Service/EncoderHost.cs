@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
@@ -17,17 +18,32 @@ public static class EncoderHost
 
         builder.Services.AddOptions<RecordingOptions>().BindConfiguration(RecordingOptions.Section);
 
+        builder.Services.AddOptions<MeterOptions>().BindConfiguration(MeterOptions.Section).ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<MeterOptions>, MeterOptionsValidator>();
+
         builder.Services.AddSingleton<StreamTimings>();
         builder.Services.AddSingleton<EncoderStatus>();
         builder.Services.AddSingleton<AudioHub>();
         builder.Services.AddSingleton<IFfmpeg>(
             s => new Ffmpeg(s.GetRequiredService<IOptions<CaptureOptions>>().Value.FfmpegPath));
 
+        builder.Services.AddSingleton(s => new AudioMeter(s.GetRequiredService<IOptions<MeterOptions>>().Value));
+
         builder.Services.AddHostedService<CaptureWorker>();
+        builder.Services.AddHostedService<MeterWorker>();
         builder.Services.AddHostedService<StreamWorker>();
         builder.Services.AddSingleton<Recorder>();
         builder.Services.AddHostedService(s => s.GetRequiredService<Recorder>());
         return builder;
+    }
+
+    private sealed class MeterOptionsValidator : IValidateOptions<MeterOptions>
+    {
+        public ValidateOptionsResult Validate(string? name, MeterOptions options)
+        {
+            var errors = options.Validate().ToList();
+            return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+        }
     }
 
     /// <summary>Ne bloque le démarrage que si la diffusion est demandée.</summary>
