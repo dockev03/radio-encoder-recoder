@@ -335,6 +335,8 @@ Un bandeau signale le blanc, un canal perdu et l'opposition de phase ; un voyant
 
 ![Alertes audio](docs/screenshots/v2-alertes.png)
 
+![Automatisation](docs/screenshots/v2-automatisation.png)
+
 | Enregistrement | Choix du dossier |
 |---|---|
 | ![Enregistrement v2](docs/screenshots/v2-enregistrement.png) | ![Explorateur v2](docs/screenshots/v2-explorateur.png) |
@@ -351,9 +353,8 @@ En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedR
 
 Comme la version Python, le dashboard est prévu pour le **réseau local de la régie** et n'a pas encore
 d'authentification (étape 8) : limiter le port `8081` au sous-réseau, sans l'exposer sur Internet. Toute personne sur
-ce réseau peut piloter l'enregistrement et activer ou couper le traitement du son.
-
-Le titre en cours reviendra avec la liste des titres (étape 7).
+ce réseau peut démarrer ou arrêter la diffusion, piloter l'enregistrement, modifier l'automatisation et activer ou
+couper le traitement du son.
 
 #### Diffusion
 
@@ -384,6 +385,57 @@ Réglages dans `appsettings.json`, ou en variables d'environnement (`Stream__Hos
 | Plus de son en entrée | Capture relancée ; après 10 s sans son, déconnexion jusqu'à son retour |
 
 La diffusion reprend toujours en direct, sans rejouer le son de la coupure.
+
+Elle se démarre et s'arrête aussi depuis le dashboard. Le dernier choix est conservé après un redémarrage du service ;
+avec `Stream:AutoStart=true`, la diffusion reprend à chaque lancement, même après un arrêt manuel.
+
+#### Webhooks AntennaLive
+
+AntennaLive peut démarrer la diffusion et l'enregistrement à la prise d'antenne, les arrêter au rendu, et envoyer la
+liste des titres. Le service écoute alors sur un port dédié, **fermé par défaut** :
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `Webhook:Url` | *(vide)* | Adresse d'écoute, par exemple `http://0.0.0.0:8082` ; vide = aucun port ouvert |
+| `Webhook:TokenFile` | *(vide)* | Fichier contenant le jeton (16 caractères au moins), relu à chaque appel |
+
+Créer le jeton et ouvrir le port au seul poste d'antenne :
+
+```bash
+(umask 077 && openssl rand -hex 32 > ~/.config/radio-encoder-webhook.token)
+sudo ufw allow from <IP du poste AntennaLive> to any port 8082 proto tcp
+```
+
+Dans AntennaLive (réglage des webhooks), créer deux règles identiques, l'une pour l'événement « direct » (`live.changed`),
+l'autre pour le « titre » (`track.started`) :
+
+| Champ | Valeur |
+|---|---|
+| Méthode | `POST` |
+| Adresse | `http://<encodeur>:8082/api/webhooks/antennalive` |
+| En-tête | `Authorization` : `Bearer <jeton>` |
+| Corps | `{"event":"{{event}}","title":"{{title}}","artist":"{{artist}}","live":"{{live}}","time":"{{time}}"}` |
+
+Le jeton circule **en clair** sur le réseau (HTTP) : réserver ce port au réseau de la régie.
+
+Les automatismes se cochent dans l'onglet **Paramètres**, tous désactivés par défaut :
+
+- **Diffusion automatique** à la prise d'antenne ;
+- **Enregistrement automatique** du direct, en WAV dans le dossier par défaut (`direct_JJMMAAAA-HHMMSS.wav`) ;
+- **Son** de cet enregistrement : brut ou antenne.
+
+| Situation | Réaction |
+|---|---|
+| Rendu d'antenne | Seul ce que le webhook a démarré est arrêté ; une diffusion ou un enregistrement manuel continue |
+| Diffusion ou enregistrement déjà en cours à la prise d'antenne | Conservé tel quel, et non arrêté au rendu |
+| Automatisme décoché pendant le direct | Ce qui tourne continue jusqu'au rendu d'antenne |
+| Source absente, ou enregistrement précédent en cours de finalisation | Nouvel essai toutes les 2 s tant que le direct dure |
+| Webhook perdu (AntennaLive ne réessaie pas) | Démarrer ou arrêter à la main depuis le dashboard |
+| Événement du direct plus ancien que le précédent (moins d'une minute) | Ignoré |
+
+**Titres :** le dashboard affiche les 20 derniers. Pendant un enregistrement (manuel ou automatique), ils sont aussi
+écrits dans un fichier `.csv` de même nom (position, heure, artiste, titre). AntennaLive n'envoie que les titres joués
+par le **conducteur** : ceux lancés à la main sur les lecteurs A/B n'apparaissent pas.
 
 #### Traitement du son
 
