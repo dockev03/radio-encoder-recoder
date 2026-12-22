@@ -22,6 +22,7 @@ for unit in radio-encoder radio-encoder-web; do
 done
 install -d "$work/DEBIAN" "$work/usr/bin" "$root/dist"
 ln -s ../lib/radio-encoder/RadioEncoder.Setup "$work/usr/bin/radio-encoder-setup"
+install -m755 "$root/packaging/debian/prerm" "$work/DEBIAN/prerm"
 sed "s/@VERSION@/$version/" "$root/packaging/debian/control" > "$work/DEBIAN/control"
 
 dpkg-deb --root-owner-group --build "$work" "$root/dist/radio-encoder_${version}_amd64.deb"

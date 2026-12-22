@@ -1,0 +1,38 @@
+#!/bin/sh
+# Refuse la mise à jour et la désinstallation pendant un direct ou un enregistrement.
+# « failed-upgrade » est vérifié aussi : sinon dpkg passerait outre le refus de l'ancienne version.
+set -eu
+
+case "${1:-}" in
+    remove | upgrade | deconfigure | failed-upgrade) ;;
+    *) exit 0 ;;
+esac
+
+refuse() {
+    echo "radio-encoder : opération refusée, $1" >&2
+    echo "Avec l'utilisateur de l'encodeur : $2" >&2
+    exit 1
+}
+
+variable() {    # variable <pid> <nom> : lue dans l'environnement du processus
+    tr '\0' '\n' < "/proc/$1/environ" | sed -n "s/^$2=//p"
+}
+
+# Dans le doute (service lancé mais muet, réponse illisible), on refuse.
+ask() {         # ask <socket> <chemin>
+    curl -fsS --max-time 5 --unix-socket "$1" "http://localhost$2" \
+        || refuse "le service ne répond pas." "systemctl --user stop radio-encoder, puis recommencer."
+}
+
+for pid in $(pgrep -f '^/usr/lib/radio-encoder/RadioEncoder\.Service' || true); do
+    socket="$(variable "$pid" Api__Socket)"
+    [ -n "$socket" ] || socket="$(variable "$pid" XDG_RUNTIME_DIR)/radio-encoder/api.sock"
+
+    status="$(ask "$socket" /api/status)"
+    echo "$status" | jq -e '.stream.requested == false' > /dev/null 2>&1 \
+        || refuse "la diffusion est demandée." "arrêter la diffusion sur le dashboard."
+
+    recording="$(ask "$socket" /api/recording/status)"
+    echo "$recording" | jq -e '.status == "stopped" or .status == "error"' > /dev/null 2>&1 \
+        || refuse "un enregistrement est en cours." "l'arrêter sur le dashboard."
+done
