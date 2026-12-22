@@ -1,0 +1,55 @@
+using System.Collections.Concurrent;
+using System.IO.Pipelines;
+using RadioEncoder.Core.Audio;
+
+namespace RadioEncoder.Tests;
+
+/// <summary>FFmpeg simulé : la capture produit du son sur commande, l'encodeur recopie son entrée.</summary>
+internal sealed class FakeFfmpeg : IFfmpeg
+{
+    public ConcurrentQueue<FakeProcess> Captures { get; } = new();
+
+    public ConcurrentQueue<FakeProcess> Encoders { get; } = new();
+
+    public IFfmpegProcess Start(IReadOnlyList<string> arguments)
+    {
+        var encoder = arguments.Contains("pipe:0");
+        var process = new FakeProcess(echo: encoder);
+        (encoder ? Encoders : Captures).Enqueue(process);
+        return process;
+    }
+
+    internal sealed class FakeProcess : IFfmpegProcess
+    {
+        private readonly Pipe _output = new();
+
+        public FakeProcess(bool echo)
+        {
+            Input = echo ? _output.Writer.AsStream() : Stream.Null;
+            Output = _output.Reader.AsStream();
+        }
+
+        public Stream Input { get; }
+
+        public Stream Output { get; }
+
+        public string? LastError { get; set; }
+
+        public bool Disposed { get; private set; }
+
+        public async Task EmitAsync(byte value)
+        {
+            var chunk = new byte[AudioFormat.ChunkBytes];
+            Array.Fill(chunk, value);
+            await _output.Writer.WriteAsync(chunk);
+        }
+
+        public void Kill() => _output.Writer.Complete();
+
+        public void Dispose()
+        {
+            Kill();
+            Disposed = true;
+        }
+    }
+}

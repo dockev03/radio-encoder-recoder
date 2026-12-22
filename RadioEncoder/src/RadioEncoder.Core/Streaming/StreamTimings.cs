@@ -1,0 +1,23 @@
+namespace RadioEncoder.Core.Streaming;
+
+/// <summary>Délais de surveillance ; les tests les raccourcissent.</summary>
+public sealed record StreamTimings
+{
+    public TimeSpan Connect { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Durée maximale d'un envoi bloqué avant de déclarer le serveur figé.</summary>
+    public TimeSpan SendStall { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Durée sans son avant de déclarer l'entrée perdue.</summary>
+    public TimeSpan AudioLoss { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Durée sans donnée avant de relancer la capture.</summary>
+    public TimeSpan CaptureStall { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Durée de diffusion à partir de laquelle les échecs précédents sont oubliés.</summary>
+    public TimeSpan StableAfter { get; init; } = TimeSpan.FromSeconds(30);
+
+    public Func<Exception, int, TimeSpan> StreamRetry { get; init; } = RetryPolicy.ForStream;
+
+    public Func<int, TimeSpan> CaptureRetry { get; init; } = RetryPolicy.ForCapture;
+}
