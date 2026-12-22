@@ -357,6 +357,16 @@ En variables d'environnement, `:` s'écrit `__` (`Station__Name`, `Api__AllowedR
 `GET http://<encodeur>:8081/health`, sans compte : `ok` ou `degraded` (diffusion demandée mais pas en direct, blanc,
 canal perdu) en HTTP 200 ; `down` (service ou capture arrêtés, aucun son reçu) en HTTP 503.
 
+#### Auditeurs et prochaine émission
+
+Le dashboard lit l'API publique d'AzuraCast (sans clé) et affiche les auditeurs connectés et le temps avant le prochain
+créneau du planning, playlists planifiées comprises.
+
+| Clé (web) | Exemple | Rôle |
+|---|---|---|
+| `AzuraCast:Url` | `https://radio.example.org` | Adresse d'AzuraCast ; vide = carte masquée |
+| `AzuraCast:Station` | `ma_station` | Nom court ou numéro de la station |
+
 #### Comptes et rôles
 
 Le dashboard est visible par tous sur le réseau ; les commandes sont verrouillées. **Déverrouiller** demande de choisir

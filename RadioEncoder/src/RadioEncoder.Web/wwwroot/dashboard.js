@@ -944,6 +944,49 @@ function updateClock() {
 
 
 /* =========================
+   AZURACAST
+   ========================= */
+
+let nextShow = null;
+
+function renderCountdown() {
+
+    const target = document.getElementById("azuracast-next");
+
+    if (!nextShow) {
+        target.textContent = "aucune";
+        return;
+    }
+
+    const left = Math.max(0, Math.round((nextShow.startsAt - Date.now()) / 1000));
+    const days = Math.floor(left / 86400);
+    const time = [left / 3600 % 24, left / 60 % 60, left % 60]
+        .map((part) => String(Math.floor(part)).padStart(2, "0"))
+        .join(":");
+
+    target.textContent = `${nextShow.name}, dans ${days ? `${days} j ` : ""}${time}`;
+}
+
+async function updateAzuraCast() {
+
+    try {
+        const response = await fetch("/api/azuracast", { cache: "no-store" });
+        const data = await response.json();
+
+        document.getElementById("azuracast-card").hidden = !data.configured;
+        document.getElementById("azuracast-listeners").textContent =
+            data.available ? data.listeners : "indisponible";
+        nextShow = data.next
+            ? { name: data.next.name, startsAt: Date.now() + data.next.starts_in * 1000 }
+            : null;
+        renderCountdown();
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+
+/* =========================
    DÉMARRAGE
    ========================= */
 
@@ -969,6 +1012,13 @@ setInterval(
     updateDashboard,
     1000
 );
+
+
+updateAzuraCast();
+
+setInterval(updateAzuraCast, 5000);
+
+setInterval(renderCountdown, 1000);
 
 
 /* ============================================================

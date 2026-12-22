@@ -33,6 +33,8 @@ public static class DashboardHost
         builder.Services.Configure<StationOptions>(builder.Configuration.GetSection(StationOptions.Section));
         builder.Services.AddSingleton<ServiceClient>();
         builder.Services.AddSingleton<SystemMonitor>();
+        builder.Services.Configure<AzuraCastOptions>(builder.Configuration.GetSection(AzuraCastOptions.Section));
+        builder.Services.AddSingleton<AzuraCastClient>();
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AccountStore>();
         builder.Services.AddSingleton<SessionStore>();
@@ -141,6 +143,9 @@ public static class DashboardHost
         var service = app.Services.GetRequiredService<ServiceClient>();
         var sessions = app.Services.GetRequiredService<SessionStore>();
         HealthEndpoint.Map(app, service);
+
+        var azuraCast = app.Services.GetRequiredService<AzuraCastClient>();
+        app.MapGet("/api/azuracast", async () => Results.Json(await azuraCast.ReadAsync(), Json));
 
         app.MapGet("/api/status", async (HttpContext context) =>
         {
