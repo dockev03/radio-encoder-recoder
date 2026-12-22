@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Vichy Radio - Encodeur Live</title>
+    <title>{{ station_name }} - Encodeur Live</title>
 
     <link
         rel="stylesheet"
@@ -22,10 +22,20 @@
 
     <header class="header">
 
-        <div>
-            <h1>VICHY RADIO</h1>
-            <div class="subtitle">
-                ENCODEUR LIVE
+        <div class="station">
+            {% if has_logo %}
+            <img
+                class="station-logo"
+                src="/station/logo"
+                alt=""
+            >
+            {% endif %}
+
+            <div>
+                <h1>{{ station_name }}</h1>
+                <div class="subtitle">
+                    ENCODEUR LIVE
+                </div>
             </div>
         </div>
 

@@ -22,11 +22,11 @@ SHORTCUT_CANDIDATES = [
 ]
 
 # Dossiers en dehors desquels on ne liste, ne crée ni n'enregistre rien.
-# Surchargeable via VICHY_DASHBOARD_ALLOWED_ROOTS (séparateur : os.pathsep).
+# Surchargeable via ENCODER_DASHBOARD_ALLOWED_ROOTS (séparateur : os.pathsep).
 ALLOWED_ROOTS = [
     Path(os.path.expanduser(root)).resolve()
     for root in (
-        os.getenv("VICHY_DASHBOARD_ALLOWED_ROOTS")
+        os.getenv("ENCODER_DASHBOARD_ALLOWED_ROOTS")
         or os.pathsep.join([HOME_DIRECTORY, "/media", "/mnt"])
     ).split(os.pathsep)
     if root

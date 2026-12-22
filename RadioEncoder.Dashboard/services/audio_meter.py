@@ -521,7 +521,7 @@ def start_audio_meter():
     _thread = threading.Thread(
         target=_meter_worker,
         daemon=True,
-        name="vichy-audio-meter"
+        name="encoder-audio-meter"
     )
 
 

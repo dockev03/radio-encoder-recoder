@@ -1,6 +1,20 @@
-from flask import Flask, render_template, jsonify, request
+from flask import (
+    Flask,
+    abort,
+    jsonify,
+    render_template,
+    request,
+    send_file
+)
 
-from config import MODE, HOST, PORT, DEBUG
+from config import (
+    MODE,
+    HOST,
+    PORT,
+    DEBUG,
+    STATION_NAME,
+    STATION_LOGO
+)
 
 from services.audio import (
     get_audio_status,
@@ -18,6 +32,7 @@ from services.stream import (
     get_stream_status,
     get_now_playing
 )
+from services.branding import resolve_logo
 from services.watchdog import (
     get_watchdog_status
 )
@@ -65,8 +80,29 @@ def require_json_post():
 def index():
     return render_template(
         "index.html",
-        default_recording_directory=DEFAULT_DIRECTORY
+        default_recording_directory=DEFAULT_DIRECTORY,
+        station_name=STATION_NAME,
+        has_logo=resolve_logo(STATION_LOGO) is not None
     )
+
+
+@app.route("/station/logo")
+def station_logo():
+
+    logo = resolve_logo(STATION_LOGO)
+
+    if logo is None:
+        abort(404)
+
+    response = send_file(logo, max_age=0)
+
+    # Un SVG ouvert directement ne doit exécuter aucun script
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    return response
 
 
 # ---------------------------------------------------------------------------

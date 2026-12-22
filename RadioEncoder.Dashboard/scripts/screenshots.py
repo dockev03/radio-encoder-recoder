@@ -27,7 +27,7 @@ SETTLE_MS = 2500
 
 
 # Dossier personnel fictif, au chemin stable pour des captures identiques
-FAKE_HOME = Path(tempfile.gettempdir()) / "vichy-screenshots" / "vichyradio"
+FAKE_HOME = Path(tempfile.gettempdir()) / "encoder-screenshots" / "radio"
 
 # Variables lues par os.path.expanduser : HOME sous Linux et macOS,
 # USERPROFILE sous Windows.
@@ -48,8 +48,14 @@ def _prepare_environment():
     for name in HOME_VARIABLES:
         os.environ[name] = str(FAKE_HOME)
 
-    os.environ["VICHY_DASHBOARD_MODE"] = "DEV"
-    os.environ.pop("VICHY_DASHBOARD_ALLOWED_ROOTS", None)
+    os.environ["ENCODER_DASHBOARD_MODE"] = "DEV"
+    os.environ.pop("ENCODER_DASHBOARD_ALLOWED_ROOTS", None)
+
+    # Identité neutre, quelle que soit la configuration de la machine
+    os.environ["ENCODER_STATION_NAME"] = "Radio Démo"
+
+    for name in ("ENCODER_STATION_LOGO", "ENCODER_WATCHDOG_FILE"):
+        os.environ.pop(name, None)
 
     sys.path.insert(0, str(PROJECT_DIRECTORY))
 
