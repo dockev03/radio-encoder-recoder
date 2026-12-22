@@ -1,6 +1,9 @@
 """
 Génère les captures d'écran du README (docs/screenshots/).
 
+Les captures v2-* sont celles du dashboard .NET (voir screenshots_v2.py) ;
+elles sont ignorées si dotnet ou ffmpeg manquent.
+
 Le dashboard est lancé en mode DEV (données simulées) avec un dossier
 personnel fictif, pour que les captures soient reproductibles et ne
 montrent rien de la machine qui les produit.
@@ -125,6 +128,14 @@ def main():
 
             # La fenêtre est en position fixe : capture de l'écran seul
             _capture(page, "explorateur", full_page=False)
+
+            # Importé ici : les tests chargent ce script hors de son dossier.
+            import screenshots_v2
+
+            if screenshots_v2.available():
+                screenshots_v2.capture(browser, VIEWPORT, FAKE_HOME, _capture)
+            else:
+                print("  captures v2 ignorées : dotnet et ffmpeg sont requis")
 
             browser.close()
 
