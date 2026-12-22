@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
 using RadioEncoder.Core.Automation;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Recording;
 using RadioEncoder.Core.Streaming;
 
@@ -18,6 +19,7 @@ public sealed class Recorder(
     AntennaHub antenna,
     EncoderStatus encoder,
     TrackList tracks,
+    EventJournal journal,
     ILogger<Recorder> logger) : IHostedService, IDisposable
 {
     /// <summary>Absorbe les lenteurs du disque ; au-delà, le son le plus ancien est perdu.</summary>
@@ -228,6 +230,7 @@ public sealed class Recorder(
         {
             session.Error = $"Finalisation impossible : {e.Message}";
             session.State = RecordingState.Error;
+            journal.Add(JournalCategory.Recording, session.Error);
             logger.LogError(
                 "Finalisation impossible : {Error} (son conservé dans {Directory})",
                 e.Message, session.Manifest.WorkDirectory);
@@ -328,6 +331,7 @@ public sealed class Recorder(
             session.Manifest = session.Manifest with { State = RecordingState.Finalizing, Dropouts = session.Dropouts };
             Quietly(() => Store.Save(session.Manifest));
             logger.LogError("Enregistrement interrompu : {Error}", e.Message);
+            journal.Add(JournalCategory.Recording, $"Enregistrement interrompu : {e.Message}");
         }
         finally
         {
@@ -355,6 +359,7 @@ public sealed class Recorder(
                 {
                     session.Dropouts++;
                     logger.LogWarning("Enregistrement : source perdue, en attente de son retour.");
+                    journal.Add(JournalCategory.Recording, "Source perdue pendant l'enregistrement");
                 }
             }
 
@@ -467,6 +472,9 @@ public sealed class Recorder(
         logger.LogWarning(
             "Enregistrement repris après {Seconds:F0} s d'interruption : {File}",
             interruption.TotalSeconds, manifest.File);
+        journal.Add(
+            JournalCategory.Recording,
+            $"Enregistrement repris après {interruption.TotalSeconds:F0} s d'interruption : {manifest.File}");
     }
 
     private async Task FinalizeUnfinishedAsync(List<RecordingManifest> unfinished)
@@ -478,6 +486,7 @@ public sealed class Recorder(
                 if (await FinalizeAsync(manifest) is { } file)
                 {
                     logger.LogWarning("Enregistrement interrompu récupéré : {File}", file);
+                    journal.Add(JournalCategory.Recording, $"Enregistrement interrompu récupéré : {file}");
                 }
             }
             catch (OperationCanceledException)

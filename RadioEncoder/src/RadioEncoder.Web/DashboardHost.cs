@@ -2,7 +2,9 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using RadioEncoder.Web.Accounts;
 
 namespace RadioEncoder.Web;
 
@@ -31,6 +33,11 @@ public static class DashboardHost
         builder.Services.Configure<StationOptions>(builder.Configuration.GetSection(StationOptions.Section));
         builder.Services.AddSingleton<ServiceClient>();
         builder.Services.AddSingleton<SystemMonitor>();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<AccountStore>();
+        builder.Services.AddSingleton<SessionStore>();
+        builder.Services.AddSingleton<AttemptLimiter>();
+        builder.Services.AddSingleton<AccountApi>();
 
         var app = builder.Build();
         if (string.IsNullOrEmpty(app.Configuration["urls"]))
@@ -39,8 +46,10 @@ public static class DashboardHost
         }
 
         app.Use(ProtectAsync);
+        app.Use(AuthorizeAsync);
         MapPage(app);
         MapApi(app);
+        app.Services.GetRequiredService<AccountApi>().Map(app);
         return app;
     }
 
@@ -62,6 +71,34 @@ public static class DashboardHost
         await next(context);
     }
 
+    /// <summary>Les lectures sont ouvertes par défaut ; une commande sans droit déclaré est refusée.</summary>
+    private static async Task AuthorizeAsync(HttpContext context, RequestDelegate next)
+    {
+        var endpoint = context.GetEndpoint();
+        var command = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+        var required = endpoint?.Metadata.GetMetadata<Access>() is { } access
+            ? access.Role
+            : command && endpoint is not null ? Role.Admin : null;
+        if (required is { } role)
+        {
+            var account = context.RequestServices.GetRequiredService<SessionStore>().Current(context, renew: command);
+            if (account is null || account.Role < role)
+            {
+                var refusal = account is null
+                    ? AccountApi.Error(401, "locked", "Commandes verrouillées : saisir son code.")
+                    : AccountApi.Error(403, "role_required", "Ce compte n'a pas le droit de faire cette action.");
+                await refusal.ExecuteAsync(context);
+                return;
+            }
+
+            context.Items[typeof(Account)] = account;
+        }
+
+        await next(context);
+    }
+
+    private static string? Actor(HttpContext context) => (context.Items[typeof(Account)] as Account)?.Name;
+
     private static void MapPage(WebApplication app)
     {
         var station = app.Services.GetRequiredService<IOptions<StationOptions>>().Value;
@@ -80,6 +117,8 @@ public static class DashboardHost
 
         app.MapGet("/static/dashboard.js",
             () => Results.Bytes(Resource("dashboard.js"), "text/javascript; charset=utf-8"));
+        app.MapGet("/static/accounts.js",
+            () => Results.Bytes(Resource("accounts.js"), "text/javascript; charset=utf-8"));
         app.MapGet("/static/style.css",
             () => Results.Bytes(Resource("style.css"), "text/css; charset=utf-8"));
 
@@ -100,13 +139,15 @@ public static class DashboardHost
     {
         var monitor = app.Services.GetRequiredService<SystemMonitor>();
         var service = app.Services.GetRequiredService<ServiceClient>();
+        var sessions = app.Services.GetRequiredService<SessionStore>();
 
-        app.MapGet("/api/status", async () =>
+        app.MapGet("/api/status", async (HttpContext context) =>
         {
             var response = await service.SendAsync(HttpMethod.Get, "/api/status");
             var encoder = response is { Status: 200 } ? JsonNode.Parse(response.Value.Body)?.AsObject() : null;
             var (system, network) = monitor.Read();
             var status = encoder ?? [];
+            status["user"] = JsonSerializer.SerializeToNode(AccountApi.Describe(sessions.Current(context)));
             status["service"] = encoder is not null;
             status["ready"] = network.Connected && (string?)encoder?["capture"]?["state"] == "running";
             status["system"] = JsonSerializer.SerializeToNode(system, Json);
@@ -119,33 +160,38 @@ public static class DashboardHost
             app.MapGet(path, () => ForwardAsync(service, HttpMethod.Get, path));
         }
 
-        foreach (var command in (string[])["start", "pause", "resume", "stop"])
-        {
-            var path = $"/api/recording/{command}";
-            app.MapPost(path, async (HttpRequest request) => await ForwardAsync(
-                service, HttpMethod.Post, path, await BodyAsync(request), wait: command != "stop"));
-        }
+        void MapCommand(string path, Role role, bool wait = true) =>
+            // Deux paramètres : avec le seul HttpContext, ASP.NET y voit un RequestDelegate et ignore la réponse.
+            app.MapPost(path, async (HttpContext context, HttpRequest request) => await ForwardAsync(
+                    service, HttpMethod.Post, path, await BodyAsync(request), wait, Actor(context)))
+                .WithMetadata(new Access(role));
 
-        app.MapPost("/api/processing", async (HttpRequest request) =>
-            await ForwardAsync(service, HttpMethod.Post, "/api/processing", await BodyAsync(request)));
-
-        foreach (var path in (string[])["/api/stream/start", "/api/stream/stop", "/api/automation"])
-        {
-            app.MapPost(path, async (HttpRequest request) =>
-                await ForwardAsync(service, HttpMethod.Post, path, await BodyAsync(request)));
-        }
+        MapCommand("/api/recording/start", Role.Operator);
+        MapCommand("/api/recording/pause", Role.Operator);
+        MapCommand("/api/recording/resume", Role.Operator);
+        MapCommand("/api/recording/stop", Role.Operator, wait: false);
+        MapCommand("/api/stream/start", Role.Operator);
+        MapCommand("/api/stream/stop", Role.Operator);
+        MapCommand("/api/processing", Role.Operator);
+        MapCommand("/api/automation", Role.Admin);
 
         const string Directories = "/api/filesystem/directories";
+        MapCommand(Directories, Role.Operator);
         app.MapGet(Directories, (HttpRequest request) =>
-            ForwardAsync(service, HttpMethod.Get, Directories + request.QueryString.ToUriComponent()));
-        app.MapPost(Directories, async (HttpRequest request) =>
-            await ForwardAsync(service, HttpMethod.Post, Directories, await BodyAsync(request)));
+                ForwardAsync(service, HttpMethod.Get, Directories + request.QueryString.ToUriComponent()))
+            .WithMetadata(new Access(Role.Operator));
+
+        const string Journal = "/api/journal";
+        app.MapGet(Journal, (HttpRequest request) =>
+                ForwardAsync(service, HttpMethod.Get, Journal + request.QueryString.ToUriComponent()))
+            .WithMetadata(new Access(Role.Admin));
     }
 
     private static async Task<IResult> ForwardAsync(
-        ServiceClient service, HttpMethod method, string path, string? body = null, bool wait = true)
+        ServiceClient service, HttpMethod method, string path, string? body = null, bool wait = true,
+        string? actor = null)
     {
-        var response = await service.SendAsync(method, path, body, wait);
+        var response = await service.SendAsync(method, path, body, wait, actor);
         return response is { } r
             ? Results.Content(r.Body, "application/json", statusCode: r.Status)
             : Results.Json(new { success = false, error = "service_unavailable" }, statusCode: 503);

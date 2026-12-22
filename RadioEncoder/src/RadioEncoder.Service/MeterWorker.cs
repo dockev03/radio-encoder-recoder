@@ -1,4 +1,5 @@
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Metering;
 using RadioEncoder.Core.Streaming;
 
@@ -11,6 +12,7 @@ public sealed class MeterWorker(
     AntennaHub antenna,
     AntennaMeter antennaMeter,
     StreamTimings timings,
+    EventJournal journal,
     ILogger<MeterWorker> logger) : BackgroundService
 {
     private const int BufferedChunks = 2 * AudioFormat.ChunksPerSecond;
@@ -114,10 +116,12 @@ public sealed class MeterWorker(
             if (current.HasFlag(alert) && !previous.HasFlag(alert))
             {
                 logger.LogWarning("Alerte audio : {Alert}", label);
+                journal.Add(JournalCategory.Audio, $"Alerte : {label}");
             }
             else if (previous.HasFlag(alert) && !current.HasFlag(alert))
             {
                 logger.LogInformation("Fin d'alerte audio : {Alert}", label);
+                journal.Add(JournalCategory.Audio, $"Fin d'alerte : {label}");
             }
         }
     }

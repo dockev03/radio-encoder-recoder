@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using RadioEncoder.Core.Audio;
+using RadioEncoder.Core.Journal;
 using RadioEncoder.Core.Streaming;
 
 namespace RadioEncoder.Service;
@@ -11,6 +12,7 @@ public sealed class CaptureWorker(
     AudioHub hub,
     EncoderStatus status,
     StreamTimings timings,
+    EventJournal journal,
     ILogger<CaptureWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -35,6 +37,11 @@ public sealed class CaptureWorker(
                 {
                     failures++;
                     status.Capture = new(CaptureState.Lost, e.Message);
+                    if (failures == 1)
+                    {
+                        journal.Add(JournalCategory.Audio, $"Capture perdue : {e.Message}");
+                    }
+
                     // Une carte débranchée longtemps ne doit pas remplir le journal.
                     logger.Log(failures == 1 ? LogLevel.Warning : LogLevel.Debug, "Capture perdue : {Error}", e.Message);
                 }
@@ -80,6 +87,7 @@ public sealed class CaptureWorker(
                 running = true;
                 onAudio();
                 status.Capture = new(CaptureState.Running);
+                journal.Add(JournalCategory.Audio, "Capture démarrée");
                 logger.LogInformation("Capture démarrée sur {Source}", options.Value.Source);
             }
 

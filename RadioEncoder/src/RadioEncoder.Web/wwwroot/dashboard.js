@@ -568,6 +568,8 @@ function renderDashboard(data) {
     const network = data.network ?? {};
     const live = stream.state === "live";
 
+    renderSession(data.user);
+
     setStatus("service-status", "service-dot", data.service === true, "ACTIF", "INJOIGNABLE");
 
     setStatus(
@@ -620,7 +622,7 @@ function renderDashboard(data) {
     const streamButton = document.getElementById("stream-toggle");
 
     streamButton.textContent = streamRequested ? "ARRÊTER LA DIFFUSION" : "DÉMARRER LA DIFFUSION";
-    streamButton.disabled = streamRequestRunning || data.service !== true;
+    streamButton.disabled = streamRequestRunning || data.service !== true || !hasRole("operator");
 
     renderAutomation(data.automation);
     renderTitles(data.titles ?? []);
@@ -684,24 +686,6 @@ let streamRequested = false;
 let streamRequestRunning = false;
 let automationRequestRunning = false;
 
-async function postJson(url, body) {
-
-    const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-        throw new Error(result.message || result.error || `HTTP ${response.status}`);
-    }
-
-    return result;
-}
-
-
 async function toggleStream() {
 
     const stop = streamRequested;
@@ -753,7 +737,7 @@ function renderAutomation(automation) {
     const sound = document.getElementById("auto-record-sound");
 
     for (const control of [broadcast, record, sound]) {
-        control.disabled = !known || automationRequestRunning;
+        control.disabled = !known || automationRequestRunning || !hasRole("admin");
     }
 
     if (known && !automationRequestRunning) {
@@ -872,7 +856,7 @@ function renderProcessing(processing, live) {
     const button = document.getElementById("processing-toggle");
 
     button.textContent = processingEnabled ? "DÉSACTIVER" : "ACTIVER";
-    button.disabled = processingRequestRunning || processing.available !== true;
+    button.disabled = processingRequestRunning || processing.available !== true || !hasRole("operator");
 }
 
 
@@ -1457,15 +1441,22 @@ function updateRecordingControls(
         status === "error";
 
 
+    const locked =
+        !hasRole("operator");
+
+
     recordingElements.start.disabled =
+        locked ||
         !stopped;
 
 
     recordingElements.pause.disabled =
+        locked ||
         !recording;
 
 
     recordingElements.resume.disabled =
+        locked ||
         !paused;
 
 
@@ -1477,9 +1468,12 @@ function updateRecordingControls(
      */
 
     recordingElements.stop.disabled =
-        !recording &&
-        !paused &&
-        !error;
+        locked ||
+        (
+            !recording &&
+            !paused &&
+            !error
+        );
 
 
     /*
@@ -1512,6 +1506,7 @@ function updateRecordingControls(
 
 
     recordingElements.directoryBrowse.disabled =
+        locked ||
         lockSettings;
 }
 

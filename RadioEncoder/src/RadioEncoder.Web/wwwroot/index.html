@@ -57,6 +57,17 @@
     </header>
 
 
+    <div class="session-bar">
+
+        <span id="session-user">COMMANDES VERROUILLÉES</span>
+
+        <button type="button" id="session-button" class="session-button locked">
+            🔒 DÉVERROUILLER
+        </button>
+
+    </div>
+
+
     <!-- =========================================================
          NAVIGATION
          ========================================================= -->
@@ -85,6 +96,26 @@
             data-page="settings-page"
         >
             PARAMÈTRES
+        </button>
+
+        <button
+            type="button"
+            class="nav-button"
+            data-page="journal-page"
+            data-role="admin"
+            hidden
+        >
+            JOURNAL
+        </button>
+
+        <button
+            type="button"
+            class="nav-button"
+            data-page="accounts-page"
+            data-role="admin"
+            hidden
+        >
+            COMPTES
         </button>
 
     </nav>
@@ -779,6 +810,85 @@
 
 
     <!-- =========================================================
+         PAGE JOURNAL
+         ========================================================= -->
+
+    <div id="journal-page" class="page">
+
+        <section class="card admin-card">
+
+            <div class="card-title">
+                JOURNAL DES ÉVÉNEMENTS
+            </div>
+
+            <div class="admin-form">
+                <input type="date" id="journal-day" class="settings-select" aria-label="Jour">
+                <select id="journal-category" class="settings-select" aria-label="Type d'événement">
+                    <option value="">Tous les événements</option>
+                </select>
+                <button type="button" id="journal-refresh" class="modal-button">ACTUALISER</button>
+            </div>
+
+            <div class="journal-scroll">
+                <table class="journal-table">
+                    <thead>
+                        <tr><th>HEURE</th><th>TYPE</th><th>QUI</th><th>ÉVÉNEMENT</th></tr>
+                    </thead>
+                    <tbody id="journal-list"></tbody>
+                </table>
+            </div>
+
+            <div id="journal-empty" class="titles-empty" hidden></div>
+
+        </section>
+
+    </div>
+
+
+    <!-- =========================================================
+         PAGE COMPTES
+         ========================================================= -->
+
+    <div id="accounts-page" class="page">
+
+        <section class="card admin-card">
+
+            <div class="card-title">
+                COMPTES
+            </div>
+
+            <div id="accounts-list"></div>
+
+        </section>
+
+        <section class="card admin-card">
+
+            <div class="card-title">
+                NOUVEAU COMPTE
+            </div>
+
+            <form id="account-form" class="admin-form">
+                <input type="text" id="account-name" class="settings-select" maxlength="30"
+                    placeholder="Nom" aria-label="Nom" autocomplete="off" required>
+                <select id="account-role" class="settings-select" aria-label="Rôle">
+                    <option value="operator">Opérateur</option>
+                    <option value="viewer">Lecture</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <button type="submit" class="modal-button primary">CHOISIR LE CODE</button>
+            </form>
+
+            <p class="admin-help">
+                Lecture : consultation. Opérateur : diffusion, enregistrement et traitement du son.
+                Admin : tout, dont l'automatisation, les comptes et le journal.
+            </p>
+
+        </section>
+
+    </div>
+
+
+    <!-- =========================================================
          BARRE SYSTEME
          ========================================================= -->
 
@@ -1029,6 +1139,60 @@
 </div>
 
 
+<!-- =============================================================
+     COMPTES : CHOIX DU NOM, PREMIER LANCEMENT, CLAVIER NUMÉRIQUE
+     ============================================================= -->
+
+<div id="user-modal" class="modal-overlay" hidden>
+    <div class="modal-card keypad-card" role="dialog" aria-modal="true" aria-labelledby="user-title">
+        <div id="user-title" class="keypad-title">QUI ES-TU ?</div>
+        <div id="user-list" class="user-list"></div>
+        <button type="button" id="user-cancel" class="modal-button keypad-cancel">ANNULER</button>
+    </div>
+</div>
+
+<div id="setup-modal" class="modal-overlay" hidden>
+    <form id="setup-form" class="modal-card keypad-card" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <div id="setup-title" class="keypad-title">PREMIER ADMINISTRATEUR</div>
+        <p class="keypad-message">
+            Le code d'installation demandé ensuite est écrit dans les logs du dashboard.
+        </p>
+        <input type="text" id="setup-name" class="settings-select setup-name" maxlength="30"
+            placeholder="Nom" aria-label="Nom" autocomplete="off" required>
+        <div class="modal-actions">
+            <button type="button" id="setup-cancel" class="modal-button">ANNULER</button>
+            <button type="submit" class="modal-button primary">CONTINUER</button>
+        </div>
+    </form>
+</div>
+
+<div id="keypad-modal" class="modal-overlay" hidden>
+    <div class="modal-card keypad-card" role="dialog" aria-modal="true" aria-labelledby="keypad-title">
+        <div id="keypad-title" class="keypad-title"></div>
+        <div id="keypad-message" class="keypad-message"></div>
+        <div id="keypad-dots" class="keypad-dots" role="img">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div id="keypad-error" class="keypad-error" role="alert"></div>
+        <div id="keypad-keys" class="keypad-keys">
+            <button type="button" data-key="1">1</button>
+            <button type="button" data-key="2">2</button>
+            <button type="button" data-key="3">3</button>
+            <button type="button" data-key="4">4</button>
+            <button type="button" data-key="5">5</button>
+            <button type="button" data-key="6">6</button>
+            <button type="button" data-key="7">7</button>
+            <button type="button" data-key="8">8</button>
+            <button type="button" data-key="9">9</button>
+            <button type="button" data-key="cancel" class="keypad-action">ANNULER</button>
+            <button type="button" data-key="0">0</button>
+            <button type="button" data-key="delete" class="keypad-action" aria-label="Effacer">⌫</button>
+        </div>
+    </div>
+</div>
+
+
+<script src="/static/accounts.js"></script>
 <script src="/static/dashboard.js"></script>
 
 </body>
