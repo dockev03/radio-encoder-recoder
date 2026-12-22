@@ -302,6 +302,14 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) s'exécute sur chaque PR et ch
 | `lint-test` | `ruff check` + `pytest` (Python 3.13, mode DEV) |
 | `trivy` | Scan du dépôt, échec sur vulnérabilité HIGH/CRITICAL corrigeable |
 | `screenshots` | Sur chaque PR : génère les captures et les joint au run (artefact `captures-pr-N`) |
+| `dotnet-test` | Build et tests de l'encodeur v2 (.NET 10) |
+
+### Encodeur v2 (.NET 10, en cours)
+
+Voir [`docs/cadrage.md`](docs/cadrage.md). La version Python reste en service jusqu'à la recette finale.
+
+    cd RadioEncoder
+    dotnet test
 
 ---
 

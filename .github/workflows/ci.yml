@@ -27,6 +27,18 @@ jobs:
       - run: ruff check .
       - run: pytest
 
+  dotnet-test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/dotnet/sdk:10.0
+    defaults:
+      run:
+        working-directory: RadioEncoder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release
+
   trivy:
     runs-on: ubuntu-latest
     steps:
