@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RadioEncoder.Core/RadioEncoder.Core.csproj" />
     <Project Path="src/RadioEncoder.Service/RadioEncoder.Service.csproj" />
+    <Project Path="src/RadioEncoder.Setup/RadioEncoder.Setup.csproj" />
     <Project Path="src/RadioEncoder.Web/RadioEncoder.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

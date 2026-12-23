@@ -313,6 +313,9 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) s'exécute sur chaque PR et ch
 
 ### Encodeur v2 (.NET 10, en cours)
 
+**Installation sur le PC encodeur :** paquet `.deb` pour Debian 13 et assistant `radio-encoder-setup`
+(PC principal ou de secours) : [guide d'installation v2](docs/installation-v2.md).
+
 Voir [`docs/cadrage.md`](docs/cadrage.md). La version Python reste en service jusqu'à la recette finale.
 
     cd RadioEncoder
